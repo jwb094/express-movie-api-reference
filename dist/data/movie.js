@@ -1,0 +1,28 @@
+// Shared in-memory movie collection.
+export const movies = [
+    { id: 1, title: "Inception", genre: "Sci-Fi", year: 2010, rating: 8.8, director: "Christopher Nolan", durationMinutes: 148, language: "English", country: "United States" },
+    { id: 2, title: "The Dark Knight", genre: "Action", year: 2008, rating: 9.0, director: "Christopher Nolan", durationMinutes: 152, language: "English", country: "United States" },
+    { id: 3, title: "Interstellar", genre: "Sci-Fi", year: 2014, rating: 8.7, director: "Christopher Nolan", durationMinutes: 169, language: "English", country: "United States" },
+    { id: 4, title: "The Matrix", genre: "Sci-Fi", year: 1999, rating: 8.7, director: "Lana and Lilly Wachowski", durationMinutes: 136, language: "English", country: "United States" },
+    { id: 5, title: "Parasite", genre: "Thriller", year: 2019, rating: 8.5, director: "Bong Joon-ho", durationMinutes: 132, language: "Korean", country: "South Korea" },
+    { id: 6, title: "Spirited Away", genre: "Animation", year: 2001, rating: 8.6, director: "Hayao Miyazaki", durationMinutes: 125, language: "Japanese", country: "Japan" },
+    { id: 7, title: "The Shawshank Redemption", genre: "Drama", year: 1994, rating: 9.3, director: "Frank Darabont", durationMinutes: 142, language: "English", country: "United States" },
+    { id: 8, title: "Get Out", genre: "Horror", year: 2017, rating: 7.8, director: "Jordan Peele", durationMinutes: 104, language: "English", country: "United States" },
+    { id: 9, title: "Pulp Fiction", genre: "Crime", year: 1994, rating: 8.9, director: "Quentin Tarantino", durationMinutes: 154, language: "English", country: "United States" },
+    { id: 10, title: "The Godfather", genre: "Crime", year: 1972, rating: 9.2, director: "Francis Ford Coppola", durationMinutes: 175, language: "English", country: "United States" },
+    { id: 11, title: "The Grand Budapest Hotel", genre: "Comedy", year: 2014, rating: 8.1, director: "Wes Anderson", durationMinutes: 99, language: "English", country: "United States" },
+    { id: 12, title: "Everything Everywhere All at Once", genre: "Adventure", year: 2022, rating: 7.8, director: "Daniel Kwan and Daniel Scheinert", durationMinutes: 139, language: "English", country: "United States" },
+    { id: 13, title: "Alien", genre: "Horror", year: 1979, rating: 8.5, director: "Ridley Scott", durationMinutes: 117, language: "English", country: "United Kingdom" },
+    { id: 14, title: "Whiplash", genre: "Drama", year: 2014, rating: 8.5, director: "Damien Chazelle", durationMinutes: 106, language: "English", country: "United States" },
+    { id: 15, title: "Spirits and Soul", genre: "Animation", year: 2020, rating: 8.1, director: "Pete Docter", durationMinutes: 100, language: "English", country: "United States" },
+    { id: 16, title: "Oppenheimer", genre: "Drama", year: 2023, rating: 8.3, director: "Christopher Nolan", durationMinutes: 180, language: "English", country: "United States" },
+    { id: 17, title: "Barbie", genre: "Comedy", year: 2023, rating: 7.0, director: "Greta Gerwig", durationMinutes: 114, language: "English", country: "United States" },
+    { id: 18, title: "Dune: Part Two", genre: "Sci-Fi", year: 2024, rating: 8.5, director: "Denis Villeneuve", durationMinutes: 166, language: "English", country: "United States" },
+    { id: 19, title: "Arrival", genre: "Sci-Fi", year: 2016, rating: 7.9, director: "Denis Villeneuve", durationMinutes: 116, language: "English", country: "United States" },
+    { id: 20, title: "Coco", genre: "Animation", year: 2017, rating: 8.4, director: "Lee Unkrich", durationMinutes: 105, language: "English", country: "United States" },
+    { id: 21, title: "Slumdog Millionaire", genre: "Drama", year: 2008, rating: 8.0, director: "Danny Boyle", durationMinutes: 120, language: "English", country: "United Kingdom" },
+    { id: 22, title: "Toy Story 3", genre: "Animation", year: 2010, rating: 8.3, director: "Lee Unkrich", durationMinutes: 103, language: "English", country: "United States" },
+    { id: 23, title: "Knives Out", genre: "Mystery", year: 2019, rating: 7.9, director: "Rian Johnson", durationMinutes: 130, language: "English", country: "United States" },
+    { id: 24, title: "Fight Club", genre: "Drama", year: 1999, rating: 8.8, director: "David Fincher", durationMinutes: 139, language: "English", country: "United States" },
+    { id: 25, title: "Cabaret", genre: "Musical", year: 1972, rating: 7.8, director: "Bob Fosse", durationMinutes: 124, language: "English", country: "United States" }
+];
