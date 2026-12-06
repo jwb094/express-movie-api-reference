@@ -1,184 +1,134 @@
 import { movies } from "../data/movie.js";
-// GET all movies - return the collection and record count.
+import { AppError } from "../utils/AppError.js";
+// GET /api/movies - return the current movie collection and record count.
 export function getAllMovies(req, res) {
-    console.log(req.params);
-    // 1. Read the shared movie collection.
-    // 2. Return the movies and collection count.
-    res.status(200).json({
+    // 1. Check whether the shared collection is empty.
+    if (movies.length === 0) {
+        res.status(200).json({
+            success: true,
+            count: movies.length,
+            message: "No movies collection is empty",
+        });
+    }
+    // 2. Return the collection and its record count.
+    return res.status(200).json({
         success: true,
         count: movies.length,
         data: movies,
     });
 }
-// GET movie by ID - find and return one matching record.
+// GET /api/movies/:id - find and return one movie by ID.
 export function getMovieById(req, res) {
     // 1. Convert the route parameter to a numeric ID.
     const movieId = Number(req.params.id);
-    // 2. Find the matching movie and return success or not-found.
-    const movie = movies.find((movie) => movie.id === movieId);
-    if (!movie) {
-        return res.status(404).json({
-            success: false,
-            message: "Movie not found",
-        });
+    // 2. Validate the movie ID.
+    if (!Number.isInteger(movieId) || movieId < 1) {
+        throw new AppError("Please provide a valid positive integer ID", 400);
     }
+    // 3. Search the collection for the matching movie.
+    const movie = movies.find((movie) => movie.id === movieId);
+    // 4. Return a 404 error when no matching movie exists.
+    if (!movie) {
+        throw new AppError("Movie not found", 404);
+    }
+    // 5. Return the matching movie in a successful response.
     return res.status(200).json({
         success: true,
         data: movie,
     });
 }
+// GET /api/movies/year/:year - return all movies for a given year.
 export function getMovieByYear(req, res) {
     // 1. Convert the route parameter to a number.
     const searchYear = Number(req.params.year);
+    // 2. Reject missing, non-integer, or non-positive year values.
     if (!Number.isInteger(searchYear) || searchYear < 1) {
-        return res.status(400).json({
-            success: false,
-            message: "Please provide a valid year",
-        });
+        throw new AppError("Failure - Please provide a valid year", 400);
     }
-    // 2. Find movies matching the year.
+    // 3. Filter the collection for movies matching the year.
     const moviesByYear = movies.filter((movie) => movie.year === searchYear);
-    // 3. Check whether any movies were found.
+    // 4. Return a 404 error when the year has no matches.
     if (moviesByYear.length === 0) {
-        return res.status(404).json({
-            success: false,
-            message: `No movies found for year ${searchYear}`,
-        });
+        throw new AppError(`No movies found for year ${searchYear}`, 404);
     }
-    // 4. Return matching movies.
+    // 5. Return the matching movies and result count.
     return res.status(200).json({
         success: true,
         count: moviesByYear.length,
         data: moviesByYear,
     });
 }
+// GET /api/movies/genre/:genre - return all movies for a genre.
 export function getMovieByGenre(req, res) {
     // 1. Get the genre from the route parameter.
-    const searchGenre = String(req.params.genre);
-    // 2. Find movies matching the genre.
-    const moviesByGenre = movies.filter((movie) => movie.genre.toLowerCase() === (searchGenre.toLowerCase()));
-    // 3. Check whether any movies were found.
-    if (moviesByGenre.length === 0) {
-        return res.status(404).json({
-            success: false,
-            message: `No movies found for genre ${searchGenre}`,
-        });
+    const searchGenre = String(req.params.genre).trim();
+    // 2. Reject values that cannot be treated as strings.
+    if (!searchGenre) {
+        throw new AppError(`Please enter valid data type`, 400);
     }
-    // 4. Return matching movies.
+    // 3. Filter the collection case-insensitively by genre.
+    const moviesByGenre = movies.filter((movie) => movie.genre.toLowerCase().includes(searchGenre.toLowerCase()));
+    // 4. Return a 404 error when the genre has no matches.
+    if (moviesByGenre.length === 0) {
+        throw new AppError(`No movies found for genre ${searchGenre}`, 404);
+    }
+    // 5. Return the matching movies and result count.
     return res.status(200).json({
         success: true,
         count: moviesByGenre.length,
         data: moviesByGenre,
     });
 }
+// GET /api/movies/ratings/:rating - return movies at or above a rating.
 export function getMovieByRating(req, res) {
-    // 1. Get the genre from the route parameter.
+    // 1. Convert the route parameter to a numeric rating.
     const rating = Number(req.params.rating);
-    // 2. Find movies matching the genre.
-    const moviesByGenre = movies.filter((movie) => movie.rating >= rating);
-    // 3. Check whether any movies were found.
-    if (moviesByGenre.length === 0) {
-        return res.status(404).json({
-            success: false,
-            message: `Found no movies with ratings of ${rating}`,
-        });
+    // 2. Reject missing or non-integer rating values.
+    if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
+        throw new AppError("Please provide a rating between 0 and 10", 400);
     }
-    // 4. Return matching movies.
+    // 3. Filter the collection for ratings at or above the threshold.
+    const moviesByRating = movies.filter((movie) => movie.rating >= rating);
+    // 4. Return a 404 error when no movie meets the threshold.
+    if (moviesByRating.length === 0) {
+        throw new AppError(`Found no movies with ratings of ${rating}`, 404);
+    }
+    // 5. Return the matching movies and result count.
     return res.status(200).json({
         success: true,
-        count: moviesByGenre.length,
-        data: moviesByGenre,
+        count: moviesByRating.length,
+        data: moviesByRating,
     });
 }
-// DELETE movie - remove a matching record from the collection.
+// DELETE /api/movies/:id - remove a movie and confirm the deletion.
 export function deleteMovieById(req, res) {
-    // 1. Locate the movie index using the route ID.
+    // 1. Convert the route parameter to a numeric ID.
     const movieId = Number(req.params.id);
-    const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-    // 2. Return not-found or remove the movie and confirm deletion.
-    if (movieIndex === -1) {
-        return res.status(404).json({
-            success: false,
-            message: "Movie not found",
-        });
+    // 2. Reject missing or non-integer ID values.
+    if (!Number.isInteger(movieId) || movieId < 1) {
+        throw new AppError("Please provide a valid positive integer ID", 400);
     }
+    // 3. Locate the movie's index in the collection.
+    const movieIndex = movies.findIndex((movie) => movie.id === movieId);
+    // 4. Return a 404 error when the movie does not exist.
+    if (movieIndex === -1) {
+        throw new AppError("Failure - Movie not found", 404);
+    }
+    // 5. Remove the movie from the shared collection.
     movies.splice(movieIndex, 1);
+    // 6. Confirm that the movie was deleted.
     return res.status(200).json({
         success: true,
         message: "Movie deleted successfully",
     });
 }
-// POST movie - validate input, generate an ID, and add a record.
+// POST /api/movies - generate an ID and add a new movie.
 export function createMovie(req, res) {
-    // 1. Read and validate the incoming movie fields.
+    // 1. Read movie fields from the validated request body.
     const { title, genre, year, rating, director, durationMinutes, language, country, } = req.body ?? {};
-    // if (typeof title !== "string" || title.trim() === "") {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Title must be a non-empty string",
-    //   });
-    // }
-    // if (typeof genre !== "string" || genre.trim() === "") {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Genre must be a non-empty string",
-    //   });
-    // }
-    // if (typeof year !== "number" || !Number.isInteger(year) || year < 1) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Year must be a positive integer",
-    //   });
-    // }
-    // if (
-    //   rating !== undefined &&
-    //   (typeof rating !== "number" || rating < 0 || rating > 10)
-    // ) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Rating must be a number between 0 and 10",
-    //   });
-    // }
-    // if (
-    //   director !== undefined &&
-    //   (typeof director !== "string" || director.trim() === "")
-    // ) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Director must be a non-empty string",
-    //   });
-    // }
-    // if (
-    //   durationMinutes !== undefined &&
-    //   (typeof durationMinutes !== "number" ||
-    //     !Number.isInteger(durationMinutes) ||
-    //     durationMinutes < 1)
-    // ) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Duration must be a positive integer",
-    //   });
-    // }
-    // if (
-    //   language !== undefined &&
-    //   (typeof language !== "string" || language.trim() === "")
-    // ) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Language must be a non-empty string",
-    //   });
-    // }
-    // if (
-    //   country !== undefined &&
-    //   (typeof country !== "string" || country.trim() === "")
-    // ) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "Country must be a non-empty string",
-    //   });
-    // }
-    // 2. Build the movie and add it to the collection.
+    // 2. Generate the next available ID.
     const id = Math.max(0, ...movies.map((movie) => movie.id)) + 1;
+    // 3. Normalize optional fields and build the new movie.
     const newMovie = {
         id,
         title: title.trim(),
@@ -190,200 +140,67 @@ export function createMovie(req, res) {
         language: typeof language === "string" ? language.trim() : "Unknown",
         country: typeof country === "string" ? country.trim() : "Unknown",
     };
+    // 4. Add the normalized movie to the shared collection.
     movies.push(newMovie);
-    // 3. Return the newly created movie.
+    // 5. Return the newly created movie.
     return res.status(201).json({
         success: true,
         message: "New Movie has been created",
         newMovie,
     });
 }
-// PUT movie - replace the main fields and supplied optional details.
+// PUT /api/movies/:id - replace an existing movie's fields.
 export function updateMovie(req, res) {
     // 1. Locate the movie by route ID.
     const movieId = Number(req.params.id);
+    // 2. Reject missing or non-integer ID values.
+    if (!Number.isInteger(movieId)) {
+        throw new AppError("Failure - Please provide a valid positive integer", 400);
+    }
+    // 3. Find the movie's index in the collection.
     const movieIndex = movies.findIndex((movie) => movie.id === movieId);
+    // 4. Return a 404 error when the movie does not exist.
     if (movieIndex === -1) {
-        return res.status(404).json({
-            success: false,
-            message: "Movie not found",
-        });
+        throw new AppError(`Movie not found`, 404);
     }
-    // 2. Read and validate all required fields.
-    const { title, genre, year, rating, director, durationMinutes, language, country, } = req.body ?? {};
-    if (typeof title !== "string" || title.trim() === "") {
-        return res.status(400).json({
-            success: false,
-            message: "Title must be a non-empty string",
-        });
-    }
-    if (typeof genre !== "string" || genre.trim() === "") {
-        return res.status(400).json({
-            success: false,
-            message: "Genre must be a non-empty string",
-        });
-    }
-    if (typeof year !== "number" || !Number.isInteger(year) || year < 1) {
-        return res.status(400).json({
-            success: false,
-            message: "Year must be a positive integer",
-        });
-    }
-    if (rating !== undefined &&
-        (typeof rating !== "number" || rating < 0 || rating > 10)) {
-        return res.status(400).json({
-            success: false,
-            message: "Rating must be a number between 0 and 10",
-        });
-    }
-    if (director !== undefined &&
-        (typeof director !== "string" || director.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Director must be a non-empty string",
-        });
-    }
-    if (durationMinutes !== undefined &&
-        (typeof durationMinutes !== "number" ||
-            !Number.isInteger(durationMinutes) ||
-            durationMinutes < 1)) {
-        return res.status(400).json({
-            success: false,
-            message: "Duration must be a positive integer",
-        });
-    }
-    if (language !== undefined &&
-        (typeof language !== "string" || language.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Language must be a non-empty string",
-        });
-    }
-    if (country !== undefined &&
-        (typeof country !== "string" || country.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Country must be a non-empty string",
-        });
-    }
-    // 3. Replace the stored record and return the result.
+    // 5. Read the fields from the validated request body.
+    const { title, genre, year, rating, director, durationMinutes, language, country, } = req.body;
+    // 6. Replace the existing movie with the submitted fields.
     movies[movieIndex] = {
         id: movieId,
         title: title.trim(),
         genre: genre.trim(),
-        year,
-        rating: rating ?? movies[movieIndex].rating,
-        director: typeof director === "string"
-            ? director.trim()
-            : movies[movieIndex].director,
-        durationMinutes: durationMinutes ?? movies[movieIndex].durationMinutes,
-        language: typeof language === "string"
-            ? language.trim()
-            : movies[movieIndex].language,
-        country: typeof country === "string" ? country.trim() : movies[movieIndex].country,
+        year: Number(year),
+        rating: Number(rating),
+        director: director.trim(),
+        durationMinutes: Number(durationMinutes),
+        language: language.trim(),
+        country: country.trim(),
     };
+    // 7. Return the replaced movie.
     return res.status(200).json({
         success: true,
         message: "Movie updated successfully",
         data: movies[movieIndex],
     });
 }
-// PATCH movie - merge supplied fields into an existing record.
+// PATCH /api/movies/:id - merge supplied fields into an existing movie.
 export function patchMovie(req, res) {
     // 1. Locate the movie by route ID.
     const movieId = Number(req.params.id);
-    // 2. Find movie index
+    // 2. Reject missing or non-integer ID values.
+    if (!Number.isInteger(movieId) || movieId < 1) {
+        throw new AppError("Please provide a valid positive integer ID", 400);
+    }
+    // 3. Find the movie's index in the collection.
     const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-    // 3. Check whether movie exists
+    // 4. Return a 404 error when the movie does not exist.
     if (movieIndex === -1) {
-        return res.status(404).json({
-            success: false,
-            message: "Movie not found",
-        });
+        throw new AppError("Failure - Movie not found", 404);
     }
-    // 4. Validate the request body and supplied fields.
-    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
-        return res.status(400).json({
-            success: false,
-            message: "Request body must be a valid object",
-        });
-    }
+    // 5. Read the fields supplied in the validated request body.
     const { title, genre, year, rating, director, durationMinutes, language, country, } = req.body ?? {};
-    // 5. Validate supplied fields
-    if (title === undefined &&
-        genre === undefined &&
-        year === undefined &&
-        rating === undefined &&
-        director === undefined &&
-        durationMinutes === undefined &&
-        language === undefined &&
-        country === undefined) {
-        return res.status(400).json({
-            success: false,
-            message: "At least one field must be provided",
-        });
-    }
-    if (title !== undefined) {
-        if (typeof title !== "string" || title.trim() === "") {
-            return res.status(400).json({
-                success: false,
-                message: "Title must be a non-empty string",
-            });
-        }
-    }
-    if (genre !== undefined) {
-        if (typeof genre !== "string" || genre.trim() === "") {
-            return res.status(400).json({
-                success: false,
-                message: "Genre must be a non-empty string",
-            });
-        }
-    }
-    if (year !== undefined &&
-        (typeof year !== "number" || !Number.isInteger(year) || year < 1)) {
-        return res.status(400).json({
-            success: false,
-            message: "Year must be a positive integer",
-        });
-    }
-    if (rating !== undefined &&
-        (typeof rating !== "number" || rating < 0 || rating > 10)) {
-        return res.status(400).json({
-            success: false,
-            message: "Rating must be a number between 0 and 10",
-        });
-    }
-    if (director !== undefined &&
-        (typeof director !== "string" || director.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Director must be a non-empty string",
-        });
-    }
-    if (durationMinutes !== undefined &&
-        (typeof durationMinutes !== "number" ||
-            !Number.isInteger(durationMinutes) ||
-            durationMinutes < 1)) {
-        return res.status(400).json({
-            success: false,
-            message: "Duration must be a positive integer",
-        });
-    }
-    if (language !== undefined &&
-        (typeof language !== "string" || language.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Language must be a non-empty string",
-        });
-    }
-    if (country !== undefined &&
-        (typeof country !== "string" || country.trim() === "")) {
-        return res.status(400).json({
-            success: false,
-            message: "Country must be a non-empty string",
-        });
-    }
-    // 6. Merge existing movie with supplied updates
+    // 6. Merge supplied updates into the existing movie.
     const updatedMovie = {
         ...movies[movieIndex],
         ...(title !== undefined && { title: title.trim() }),
@@ -395,8 +212,9 @@ export function patchMovie(req, res) {
         ...(language !== undefined && { language: language.trim() }),
         ...(country !== undefined && { country: country.trim() }),
     };
+    // 7. Store the merged movie in the collection.
     movies[movieIndex] = updatedMovie;
-    // 7. Return updated movie
+    // 8. Return the updated movie.
     return res.status(200).json({
         success: true,
         message: "Movie updated successfully",

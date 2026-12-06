@@ -1,16 +1,20 @@
-import { type Request, type Response, type NextFunction } from "express";
+import { type Request, type Response } from "express";
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
 
 // GET /api/movies - return the current movie collection and record count.
-export function getAllMovies(req: Request, res: Response, next: NextFunction) {
+export function getAllMovies(req: Request, res: Response) {
   // 1. Check whether the shared collection is empty.
   if (movies.length === 0) {
-    throw new AppError(`No movies collection is empty`, 404);
+    res.status(200).json({
+      success: true,
+      count: movies.length,
+      message: "No movies collection is empty",
+    });
   }
 
   // 2. Return the collection and its record count.
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     count: movies.length,
     data: movies,
@@ -18,7 +22,7 @@ export function getAllMovies(req: Request, res: Response, next: NextFunction) {
 }
 
 // GET /api/movies/:id - find and return one movie by ID.
-export function getMovieById(req: Request, res: Response, next: NextFunction) {
+export function getMovieById(req: Request, res: Response) {
   // 1. Convert the route parameter to a numeric ID.
   const movieId = Number(req.params.id);
 
@@ -32,7 +36,7 @@ export function getMovieById(req: Request, res: Response, next: NextFunction) {
 
   // 4. Return a 404 error when no matching movie exists.
   if (!movie) {
-    throw new AppError("Failure - Movie not found", 404);
+    throw new AppError("Movie not found", 404);
   }
 
   // 5. Return the matching movie in a successful response.
@@ -71,16 +75,16 @@ export function getMovieByYear(req: Request, res: Response) {
 // GET /api/movies/genre/:genre - return all movies for a genre.
 export function getMovieByGenre(req: Request, res: Response) {
   // 1. Get the genre from the route parameter.
-  const searchGenre = String(req.params.genre);
+  const searchGenre = String(req.params.genre).trim();
 
   // 2. Reject values that cannot be treated as strings.
-  if (typeof searchGenre !== "string") {
-    throw new AppError(`Please enter valid data type`, 404);
+  if (!searchGenre) {
+    throw new AppError(`Please enter valid data type`, 400);
   }
 
   // 3. Filter the collection case-insensitively by genre.
-  const moviesByGenre = movies.filter(
-    (movie) => movie.genre.toLowerCase() === searchGenre.toLowerCase(),
+  const moviesByGenre = movies.filter((movie) =>
+    movie.genre.toLowerCase().includes(searchGenre.toLowerCase()),
   );
 
   // 4. Return a 404 error when the genre has no matches.
@@ -102,26 +106,23 @@ export function getMovieByRating(req: Request, res: Response) {
   const rating = Number(req.params.rating);
 
   // 2. Reject missing or non-integer rating values.
-  if (!Number.isInteger(rating)) {
-    throw new AppError(
-      "Failure - Please provide a valid positive integer",
-      404,
-    );
+  if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
+    throw new AppError("Please provide a rating between 0 and 10", 400);
   }
 
   // 3. Filter the collection for ratings at or above the threshold.
-  const moviesByGenre = movies.filter((movie) => movie.rating >= rating);
+  const moviesByRating = movies.filter((movie) => movie.rating >= rating);
 
   // 4. Return a 404 error when no movie meets the threshold.
-  if (moviesByGenre.length === 0) {
+  if (moviesByRating.length === 0) {
     throw new AppError(`Found no movies with ratings of ${rating}`, 404);
   }
 
   // 5. Return the matching movies and result count.
   return res.status(200).json({
     success: true,
-    count: moviesByGenre.length,
-    data: moviesByGenre,
+    count: moviesByRating.length,
+    data: moviesByRating,
   });
 }
 
@@ -131,12 +132,9 @@ export function deleteMovieById(req: Request, res: Response) {
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
-  if (!Number.isInteger(movieId)) {
-    throw new AppError(
-      "Failure - Please provide a valid positive integer",
-      404,
-    );
-  }
+  if (!Number.isInteger(movieId) || movieId < 1) {
+  throw new AppError("Please provide a valid positive integer ID", 400);
+}
 
   // 3. Locate the movie's index in the collection.
   const movieIndex = movies.findIndex((movie) => movie.id === movieId);
@@ -156,7 +154,7 @@ export function deleteMovieById(req: Request, res: Response) {
 }
 
 // POST /api/movies - generate an ID and add a new movie.
-export function createMovie(req: Request, res: Response, next: NextFunction) {
+export function createMovie(req: Request, res: Response) {
   // 1. Read movie fields from the validated request body.
   const {
     title,
@@ -229,24 +227,17 @@ export function updateMovie(req: Request, res: Response) {
     country,
   } = req.body;
 
-  // 6. Replace required fields and retain existing optional values.
+  // 6. Replace the existing movie with the submitted fields.
   movies[movieIndex] = {
     id: movieId,
     title: title.trim(),
     genre: genre.trim(),
-    year,
-    rating: rating ?? movies[movieIndex].rating,
-    director:
-      typeof director === "string"
-        ? director.trim()
-        : movies[movieIndex].director,
-    durationMinutes: durationMinutes ?? movies[movieIndex].durationMinutes,
-    language:
-      typeof language === "string"
-        ? language.trim()
-        : movies[movieIndex].language,
-    country:
-      typeof country === "string" ? country.trim() : movies[movieIndex].country,
+    year: Number(year),
+    rating: Number(rating),
+    director: director.trim(),
+    durationMinutes: Number(durationMinutes),
+    language: language.trim(),
+    country: country.trim(),
   };
   // 7. Return the replaced movie.
   return res.status(200).json({
@@ -262,9 +253,9 @@ export function patchMovie(req: Request, res: Response) {
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
-  if (!Number.isInteger(movieId)) {
-    throw new AppError("Failure - Movie not found", 404);
-  }
+ if (!Number.isInteger(movieId) || movieId < 1) {
+  throw new AppError("Please provide a valid positive integer ID", 400);
+}
 
   // 3. Find the movie's index in the collection.
   const movieIndex = movies.findIndex((movie) => movie.id === movieId);
