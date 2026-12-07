@@ -2,6 +2,7 @@ import express from "express";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
+import { AppError } from "./utils/AppError.js";
 
 const app = express();
 const PORT = 3000;
@@ -21,6 +22,12 @@ app.get("/", (req, res) => {
 
 // Register movie routes.
 app.use("/api/movies", movieRoutes);
+
+// Handle requests that do not match a route.
+app.use((_req, _res, next) => {
+  const error = new AppError("Route not found", 404);
+  next(error);
+});
 
 // Temporary route for testing error handling.
 // app.get("/api/test-error", (req, res) => {
