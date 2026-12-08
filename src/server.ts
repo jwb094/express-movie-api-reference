@@ -14,11 +14,11 @@ app.use(express.json());
 app.use(requestLogger);
 
 // Health check.
-app.get("/", (req, res) => {
-  res.status(200).json({
-    message: "Movie API is running!",
-  });
-});
+// app.get("/", (req, res) => {
+//   res.status(200).json({
+//     message: "Movie API is running!",
+//   });
+// });
 
 // Register movie routes.
 app.use("/api/movies", movieRoutes);
