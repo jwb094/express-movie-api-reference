@@ -1,14 +1,14 @@
-import type { Request, Response, NextFunction } from "express";
+import type { ErrorRequestHandler } from "express";
 import { AppError } from "../utils/AppError.js";
 
-export function errorHandler(
+export const errorHandler: ErrorRequestHandler =(
   err: unknown,
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+  req,
+  res,
+  next,
+) => {
   // Log the error for server-side debugging.
-  console.error(err);
+  console.error(`Reached ErroHandlermiddleware - ${err}`);
 
   // 1. Handle expected application errors.
   if (err instanceof AppError) {
