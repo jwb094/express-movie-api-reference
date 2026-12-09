@@ -1,11 +1,13 @@
+import "dotenv/config";
 import express from "express";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
 import { AppError } from "./utils/AppError.js";
 
+
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT;
 
 // Parse incoming JSON.
 app.use(express.json());
