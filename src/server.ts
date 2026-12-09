@@ -9,6 +9,10 @@ import { AppError } from "./utils/AppError.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+const NODE_ENV = process.env.NODE_ENV;
+
+console.log(`Current environment: ${NODE_ENV}`);
+
 // Parse incoming JSON.
 app.use(express.json());
 
@@ -25,16 +29,17 @@ app.use(requestLogger);
 // Register movie routes.
 app.use("/api/movies", movieRoutes);
 
+// Temporary route for testing error handling.
+// app.get("/api/test-error", (_req, _res) => {
+//   throw new Error("Something unexpected happened");
+// });
+
 // Handle requests that do not match a route.
 app.use((_req, _res, next) => {
   const error = new AppError("Route not found", 404);
   next(error);
 });
 
-// Temporary route for testing error handling.
-// app.get("/api/test-error", (req, res) => {
-//   throw new Error("Something unexpected happened");
-// });
 
 // Centralised error handling — keep this last.
 app.use(errorHandler);
