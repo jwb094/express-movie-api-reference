@@ -7,7 +7,7 @@ import { AppError } from "./utils/AppError.js";
 
 
 const app = express();
-const PORT = process.env.PORT;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Parse incoming JSON.
 app.use(express.json());
