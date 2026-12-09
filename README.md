@@ -39,9 +39,9 @@ Requests pass through the middleware and routes in this order, as configured in 
 1. `express.json()` parses incoming JSON request bodies.
 2. [`requestLogger`](./src/middleware/requestLogger.ts) logs the HTTP method and URL, then calls `next()`.
 3. The movie router handles requests under `/api/movies`. For `POST`, `PUT`, and `PATCH`, the corresponding validator checks the body before the controller runs: [`validateCreateMovie`](./src/middleware/validateCreateMovie.ts), [`validateUpdateMovie`](./src/middleware/validateUpdateMovie.ts), or [`validatePatchMovie`](./src/middleware/validatePatchMovie.ts).
-4. Requests that reach the end of the routes pass to [`errorHandler`](./src/middleware/errorHandler.ts). It logs unexpected errors and responds with status `500` and a JSON error message.
+4. Requests that reach the end of the routes pass to [`errorHandler`](./src/middleware/errorHandler.ts). It handles `AppError` instances and malformed JSON with structured JSON responses, and logs and converts unexpected errors to status `500`.
 
-The root route (`GET /`) is a health check, and `GET /api/test-error` deliberately passes an error to the centralized handler. The movie router is currently mounted twice in `server.ts`; the first matching route handles each request.
+There is no active health-check or test-error route in `server.ts`. A request that does not match the movie router is converted into an `AppError` with status `404` and reaches the centralized handler.
 
 ## Movie data
 
@@ -83,28 +83,25 @@ Movie endpoints use the `/api/movies` prefix. Requests with a JSON body should s
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/` | Health check. |
 | `GET` | `/api/movies` | Return all movies and their count. |
 | `GET` | `/api/movies/:id` | Return one movie by ID. |
 | `GET` | `/api/movies/year/:year` | Return movies released in the specified year. |
-| `GET` | `/api/movies/genre/:genre` | Return movies with an exact, case-insensitive genre match. |
-| `GET` | `/api/movies/ratings/:rating` | Return movies with a rating greater than or equal to the supplied value. |
+| `GET` | `/api/movies/genre/:genre` | Return movies whose genre contains the search text, case-insensitively. |
+| `GET` | `/api/movies/ratings/:rating` | Return movies with a rating greater than or equal to the supplied integer value. |
 | `POST` | `/api/movies` | Create a movie. |
-| `PUT` | `/api/movies/:id` | Update required fields and any supplied optional fields. |
+| `PUT` | `/api/movies/:id` | Replace an existing movie from required fields and metadata. |
 | `PATCH` | `/api/movies/:id` | Update only supplied fields. |
 | `DELETE` | `/api/movies/:id` | Delete a movie by ID. |
-| `GET` | `/api/test-error` | Deliberately trigger the error handler (development/debugging). |
 
 ### Example requests
 
-Check that the server is running and list movies:
+List movies:
 
 ```bash
-curl http://localhost:3000/
 curl http://localhost:3000/api/movies
 ```
 
-Filter by year, exact genre, or minimum rating:
+Filter by year, genre substring, or minimum rating:
 
 ```bash
 curl http://localhost:3000/api/movies/year/2010
@@ -137,12 +134,21 @@ curl -X PATCH http://localhost:3000/api/movies/1 \
   -d '{"rating": 9.1, "language": "English"}'
 ```
 
-Update with `PUT`. The current validator requires `title`, `genre`, `year`, and `rating`; optional metadata is retained when omitted:
+Update with `PUT`. The validator requires `title`, `genre`, `year`, and `rating`. Because the current controller replaces every field, provide `director`, `durationMinutes`, `language`, and `country` as well:
 
 ```bash
 curl -X PUT http://localhost:3000/api/movies/1 \
   -H "Content-Type: application/json" \
-  -d '{"title": "Updated Title", "genre": "Drama", "year": 2024, "rating": 7.2}'
+  -d '{
+    "title": "Updated Title",
+    "genre": "Drama",
+    "year": 2024,
+    "rating": 7.2,
+    "director": "Example Director",
+    "durationMinutes": 110,
+    "language": "English",
+    "country": "United States"
+  }'
 ```
 
 Delete a movie:
@@ -153,24 +159,25 @@ curl -X DELETE http://localhost:3000/api/movies/1
 
 ## Responses and validation
 
-Responses use JSON. Successful collection and search responses include `success`, `count`, and `data`. Single movie reads include `success` and `data`. Create, update, and delete responses include `success` and a message; create returns the new record as `newMovie`, while updates return it as `data`. Errors include `success: false` and a descriptive `message`, except unexpected errors, which return `Internal Server Error`.
+Responses use JSON. Successful collection and search responses include `success`, `count`, and `data`. Single movie reads include `success` and `data`. Create, update, and delete responses include `success` and a message; create returns the new record as `newMovie`, while updates return it as `data`.
+
+Application and route errors include `success: false`, `status`, and a descriptive `message`. Malformed JSON returns the same shape with status `400`. Unexpected errors return `success: false`, `status: 500`, and `message: "Internal Server Error"`.
 
 Common status codes:
 
 - `200 OK` — a read, update, or delete succeeded.
 - `201 Created` — a movie was created.
 - `400 Bad Request` — create/update data is invalid or the year search parameter is invalid.
-- `404 Not Found` — a movie or search result was not found.
+- `404 Not Found` — a movie or search result was not found, or no route matched.
 - `500 Internal Server Error` — an unexpected error reached the centralized handler.
 
 Create validation requires a non-empty `title` and `genre`, and a positive integer `year`. When optional values are provided, `rating` must be between 0 and 10, `director`, `language`, and `country` must be non-empty strings, and `durationMinutes` must be a positive integer. PUT requires `title`, `genre`, `year`, and `rating`; PATCH requires at least one recognized field and validates each supplied field. Movie IDs are assigned as one greater than the highest current ID.
 
-Year searches reject invalid years with `400`. Genre matching is exact but case-insensitive. The rating endpoint uses its path value as a minimum rating. Movie IDs and rating search values are converted to numbers by the controllers; unlike year searches, those path values do not currently have explicit format validation.
+Year searches reject invalid years with `400`. Genre matching is case-insensitive substring matching. The rating endpoint requires an integer from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. An empty movie collection returns `200` with `success: true`, `count: 0`, and a `message`, rather than a `data` array.
 
 ## Ideas for extending the project
 
 - Replace the in-memory array with MongoDB and a Mongoose model.
 - Add automated tests for success, validation, and not-found cases.
 - Add pagination and sorting to the collection endpoint.
-- Validate route IDs and rating search values.
 - Move the port into an environment variable.
