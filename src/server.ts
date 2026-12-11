@@ -4,7 +4,7 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
 import { AppError } from "./utils/AppError.js";
-
+import { connectDatabase } from "./config/database.js";
 
 const app = express();
 
@@ -41,7 +41,14 @@ app.use((_req, _res, next) => {
 // Centralised error handling — keep this last.
 app.use(errorHandler);
 
-// Start the server.
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+
+// Start the application after connecting to PostgreSQL.
+async function startServer(): Promise<void> {
+  await connectDatabase();
+
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+startServer();
