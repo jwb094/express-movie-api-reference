@@ -1,5 +1,5 @@
-import "dotenv/config";
 import express from "express";
+import { NODE_ENV, PORT } from "./config/env.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
@@ -7,9 +7,6 @@ import { AppError } from "./utils/AppError.js";
 
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-
-const NODE_ENV = process.env.NODE_ENV;
 
 console.log(`Current environment: ${NODE_ENV}`);
 
