@@ -319,7 +319,42 @@ Movie endpoints use the `/api/movies` prefix. Requests with a JSON body should s
 | `PATCH` | `/api/movies/:id` | Update only supplied fields. |
 | `DELETE` | `/api/movies/:id` | Delete a movie by ID. |
 
-### Example requests
+### GET /api/movies workflow
+
+```text
+Client request: GET /api/movies
+        |
+        v
++-----------------------------------------------+
+| express.json() parses body (none for GET)     |
++------------------------+----------------------+
+                         |
+                         v
++-----------------------------------------------+
+| requestLogger logs METHOD + URL, calls next() |
++------------------------+----------------------+
+                         |
+                         v
++-----------------------------------------------+
+| movie router matches GET /api/movies          |
++------------------------+----------------------+
+                         |
+                         v
++-----------------------------------------------+
+| getAllMovies controller                       |
+|  1. const movies = await fetchAllMovies()     |
+|     (reads in-memory array / DB in future)    |
+|  2. if (movies.length === 0)                  |
+|       -> 204 No Content                       |
+|  3. else -> 200 OK { success, count, data }  |
++------------------------+----------------------+
+                         |
+                         v
++-----------------------------------------------+
+| JSON response returned to client              |
++-----------------------------------------------+
+```
+
 
 List movies:
 
@@ -393,15 +428,16 @@ Application and route errors include `success: false`, `status`, and a descripti
 
 Common status codes:
 
-- `200 OK` — a read, update, or delete succeeded.
+- `200 OK` — a read, update, or delete succeeded when movies exist.
 - `201 Created` — a movie was created.
+- `204 No Content` — the movie collection is empty (GET /api/movies with no movies).
 - `400 Bad Request` — create/update data, movie IDs, year searches, or rating searches are invalid.
 - `404 Not Found` — a movie or search result was not found, or no route matched.
 - `500 Internal Server Error` — an unexpected error reached the centralized handler.
 
 Create validation requires a non-empty `title` and `genre`, and a positive integer `year`. When optional values are provided, `rating` must be a number between 0 and 10, `director`, `language`, and `country` must be non-empty strings, and `durationMinutes` must be a positive integer. PUT validation requires `title`, `genre`, `year`, and `rating`; its controller also expects the optional metadata fields to be present. PATCH requires at least one recognized field and validates each supplied field. Movie IDs are assigned as one greater than the highest current ID.
 
-Year searches reject invalid years with `400`. Genre matching is case-insensitive substring matching. The rating endpoint requires an integer from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. An empty movie collection returns `200` with `success: true`, `count: 0`, and a `message`, rather than a `data` array.
+Year searches reject invalid years with `400`. Genre matching is case-insensitive substring matching. The rating endpoint requires an integer from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. An empty movie collection returns `204` No Content, rather than a `data` array.
 
 Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DATABASE_URL` values, and a failed startup database connection, all terminate the process with exit code `1` before the server listens (see [PostgreSQL setup](#troubleshooting)).
 
