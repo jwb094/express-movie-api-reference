@@ -30,8 +30,11 @@ app.use((_req, _res, next) => {
 });
 // Centralised error handling — keep this last.
 app.use(errorHandler);
-connectDatabase();
-// Start the server.
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+// Start the application after connecting to PostgreSQL.
+async function startServer() {
+    await connectDatabase();
+    app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+    });
+}
+startServer();

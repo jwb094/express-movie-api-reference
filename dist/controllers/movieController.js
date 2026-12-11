@@ -1,16 +1,20 @@
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
+import { fetchAllMovies } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
-export function getAllMovies(req, res) {
-    // 1. Check whether the shared collection is empty.
+export async function getAllMovies(req, res) {
+    // 1. Fetch all movies from the database.
+    const movies = await fetchAllMovies();
+    // 2. Check whether the shared collection is empty.
     if (movies.length === 0) {
-        return res.status(200).json({
+        return res.status(204).json({
             success: true,
-            count: movies.length,
-            message: "No movies collection is empty",
+            count: 0,
+            data: [],
+            message: "No movies found",
         });
     }
-    // 2. Return the collection and its record count.
+    // 3. Return the collection and its record count.
     return res.status(200).json({
         success: true,
         count: movies.length,
