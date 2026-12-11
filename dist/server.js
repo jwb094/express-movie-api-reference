@@ -5,7 +5,27 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
 import { AppError } from "./utils/AppError.js";
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+// Parse the configured port or use the default.
+const port = Number(process.env.PORT ?? 3000);
+// Report invalid port configuration.
+if (!Number.isNaN(port)
+    || port < 1 || port > 65535) {
+    console.error("Invalid PORT configuration setting");
+    process.exit(1);
+}
+const PORT = port;
+const allowedEnvironments = [
+    "development",
+    "production",
+    "test",
+];
+const appEnvironment = process.env.NODE_ENV;
+const result = allowedEnvironments.includes(appEnvironment ?? "");
+if (!result) {
+    console.error("Invalid App Environment");
+}
+const NODE_ENV = process.env.NODE_ENV;
+console.log(`Current environment: ${NODE_ENV}`);
 // Parse incoming JSON.
 app.use(express.json());
 // Log incoming requests.
@@ -18,15 +38,15 @@ app.use(requestLogger);
 // });
 // Register movie routes.
 app.use("/api/movies", movieRoutes);
+// Temporary route for testing error handling.
+// app.get("/api/test-error", (_req, _res) => {
+//   throw new Error("Something unexpected happened");
+// });
 // Handle requests that do not match a route.
 app.use((_req, _res, next) => {
     const error = new AppError("Route not found", 404);
     next(error);
 });
-// Temporary route for testing error handling.
-// app.get("/api/test-error", (req, res) => {
-//   throw new Error("Something unexpected happened");
-// });
 // Centralised error handling — keep this last.
 app.use(errorHandler);
 // Start the server.
