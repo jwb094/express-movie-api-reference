@@ -5,7 +5,8 @@ import {
   fetchAllMovies,
   fetchMovieById,
   fetchMovieByYear,
-  fetchMovieByGenre
+  fetchMovieByGenre,
+  fetchMovieByRating
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -39,7 +40,7 @@ export async function getMovieById(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  // 3. Search the collection for the matching movie.
+  // 3. Fetch the movie by ID from the database.
   const movie = await fetchMovieById(movieId);
 
   // 4. Return a 404 error when no matching movie exists.
@@ -64,7 +65,7 @@ export async function getMovieByYear(req: Request, res: Response) {
     throw new AppError("Please provide a valid year", 400);
   }
 
-  // 3. Filter the collection for movies matching the year.
+  // 3. Fetch movies by year from the database.
   const moviesByYear = await fetchMovieByYear(searchYear);
   // 4. Return a 404 error when the year has no matches.
   if (moviesByYear.length === 0) {
@@ -106,17 +107,17 @@ export async function getMovieByGenre(req: Request, res: Response) {
 }
 
 // GET /api/movies/ratings/:rating - return movies at or above a rating.
-export function getMovieByRating(req: Request, res: Response) {
+export async function getMovieByRating(req: Request, res: Response) {
   // 1. Convert the route parameter to a numeric rating.
   const rating = Number(req.params.rating);
 
   // 2. Reject missing or non-integer rating values.
-  if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
+  if (!Number.isFinite(rating) || rating < 0 || rating > 10) {
     throw new AppError("Please provide a rating between 0 and 10", 400);
   }
 
-  // 3. Filter the collection for ratings at or above the threshold.
-  const moviesByRating = movies.filter((movie) => movie.rating >= rating);
+  // 3. Fetch movies with ratings at or above the threshold from the database.
+  const moviesByRating = await fetchMovieByRating(rating)
 
   // 4. Return a 404 error when no movie meets the threshold.
   if (moviesByRating.length === 0) {
