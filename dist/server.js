@@ -1,30 +1,11 @@
-import "dotenv/config";
 import express from "express";
+import { NODE_ENV, PORT } from "./config/env.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import movieRoutes from "./routes/movieRoutes.js";
 import { AppError } from "./utils/AppError.js";
+import { connectDatabase } from "./config/database.js";
 const app = express();
-// Parse the configured port or use the default.
-const port = Number(process.env.PORT ?? 3000);
-// Report invalid port configuration.
-if (!Number.isNaN(port)
-    || port < 1 || port > 65535) {
-    console.error("Invalid PORT configuration setting");
-    process.exit(1);
-}
-const PORT = port;
-const allowedEnvironments = [
-    "development",
-    "production",
-    "test",
-];
-const appEnvironment = process.env.NODE_ENV;
-const result = allowedEnvironments.includes(appEnvironment ?? "");
-if (!result) {
-    console.error("Invalid App Environment");
-}
-const NODE_ENV = process.env.NODE_ENV;
 console.log(`Current environment: ${NODE_ENV}`);
 // Parse incoming JSON.
 app.use(express.json());
@@ -49,6 +30,7 @@ app.use((_req, _res, next) => {
 });
 // Centralised error handling — keep this last.
 app.use(errorHandler);
+connectDatabase();
 // Start the server.
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
