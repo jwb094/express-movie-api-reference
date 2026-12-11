@@ -1,6 +1,6 @@
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
-import { fetchAllMovies } from "../services/movieServices.js";
+import { fetchAllMovies, fetchMovieById } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req, res) {
     // 1. Fetch all movies from the database.
@@ -22,7 +22,7 @@ export async function getAllMovies(req, res) {
     });
 }
 // GET /api/movies/:id - find and return one movie by ID.
-export function getMovieById(req, res) {
+export async function getMovieById(req, res) {
     // 1. Convert the route parameter to a numeric ID.
     const movieId = Number(req.params.id);
     // 2. Validate the movie ID.
@@ -30,7 +30,7 @@ export function getMovieById(req, res) {
         throw new AppError("Please provide a valid positive integer ID", 400);
     }
     // 3. Search the collection for the matching movie.
-    const movie = movies.find((movie) => movie.id === movieId);
+    const movie = await fetchMovieById(movieId);
     // 4. Return a 404 error when no matching movie exists.
     if (!movie) {
         throw new AppError("Movie not found", 404);
