@@ -1,19 +1,22 @@
 import { type Request, type Response } from "express";
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
-
+import { fetchAllMovies } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
-export function getAllMovies(req: Request, res: Response) {
-  // 1. Check whether the shared collection is empty.
+export async function getAllMovies(req: Request, res: Response) {
+  // 1. Fetch all movies from the database.
+  const movies = await fetchAllMovies();
+  // 2. Check whether the shared collection is empty.
   if (movies.length === 0) {
-    return res.status(200).json({
+    return res.status(204).json({
       success: true,
-      count: movies.length,
-      message: "No movies collection is empty",
+      count: 0,
+      data: [],
+      message: "No movies found",
     });
   }
 
-  // 2. Return the collection and its record count.
+  // 3. Return the collection and its record count.
   return res.status(200).json({
     success: true,
     count: movies.length,
@@ -133,8 +136,8 @@ export function deleteMovieById(req: Request, res: Response) {
 
   // 2. Reject missing or non-integer ID values.
   if (!Number.isInteger(movieId) || movieId < 1) {
-  throw new AppError("Please provide a valid positive integer ID", 400);
-}
+    throw new AppError("Please provide a valid positive integer ID", 400);
+  }
 
   // 3. Locate the movie's index in the collection.
   const movieIndex = movies.findIndex((movie) => movie.id === movieId);
@@ -200,9 +203,9 @@ export function updateMovie(req: Request, res: Response) {
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
-if (!Number.isInteger(movieId) || movieId < 1) {
-  throw new AppError("Please provide a valid positive integer ID", 400);
-}
+  if (!Number.isInteger(movieId) || movieId < 1) {
+    throw new AppError("Please provide a valid positive integer ID", 400);
+  }
 
   // 3. Find the movie's index in the collection.
   const movieIndex = movies.findIndex((movie) => movie.id === movieId);
@@ -250,15 +253,15 @@ export function patchMovie(req: Request, res: Response) {
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
- if (!Number.isInteger(movieId) || movieId < 1) {
-  throw new AppError("Please provide a valid positive integer ID", 400);
-}
+  if (!Number.isInteger(movieId) || movieId < 1) {
+    throw new AppError("Please provide a valid positive integer ID", 400);
+  }
 
   // 3. Find the movie's index in the collection.
   const movieIndex = movies.findIndex((movie) => movie.id === movieId);
   // 4. Return a 404 error when the movie does not exist.
   if (movieIndex === -1) {
-  throw new AppError("Movie not found", 404);
+    throw new AppError("Movie not found", 404);
   }
 
   // 5. Read the fields supplied in the validated request body.
