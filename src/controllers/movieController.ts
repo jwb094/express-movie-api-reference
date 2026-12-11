@@ -1,7 +1,7 @@
 import { type Request, type Response } from "express";
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
-import { fetchAllMovies } from "../services/movieServices.js";
+import { fetchAllMovies, fetchMovieById } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
   // 1. Fetch all movies from the database.
@@ -25,7 +25,7 @@ export async function getAllMovies(req: Request, res: Response) {
 }
 
 // GET /api/movies/:id - find and return one movie by ID.
-export function getMovieById(req: Request, res: Response) {
+export async function getMovieById(req: Request, res: Response) {
   // 1. Convert the route parameter to a numeric ID.
   const movieId = Number(req.params.id);
 
@@ -35,7 +35,7 @@ export function getMovieById(req: Request, res: Response) {
   }
 
   // 3. Search the collection for the matching movie.
-  const movie = movies.find((movie) => movie.id === movieId);
+  const movie = await fetchMovieById(movieId);
 
   // 4. Return a 404 error when no matching movie exists.
   if (!movie) {
