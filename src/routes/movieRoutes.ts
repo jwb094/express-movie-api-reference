@@ -22,13 +22,13 @@ router.get("/", getAllMovies);
 // GET /api/movies/:id - find one movie.
 router.get("/:id", getMovieById); 
 
-// GET /api/movies/year/:id - list movies by year.
+// GET /api/movies/year/:year - list movies by year.
 router.get("/year/:year", getMovieByYear); 
 
-// GET /api/movies/year/:id - list movies by year.
+// GET /api/movies/year/:genre - list movies by year.
 router.get("/genre/:genre", getMovieByGenre); 
 
-// GET /api/movies/year/:id - list movies by year.
+// GET /api/movies/rating/rating: - list movies by year.
 router.get("/ratings/:rating", getMovieByRating); 
 
 // PUT /api/movies/:id - replace movie fields.
