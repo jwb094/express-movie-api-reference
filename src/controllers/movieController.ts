@@ -5,6 +5,7 @@ import {
   fetchAllMovies,
   fetchMovieById,
   fetchMovieByYear,
+  fetchMovieByGenre
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -79,19 +80,17 @@ export async function getMovieByYear(req: Request, res: Response) {
 }
 
 // GET /api/movies/genre/:genre - return all movies for a genre.
-export function getMovieByGenre(req: Request, res: Response) {
+export async function getMovieByGenre(req: Request, res: Response) {
   // 1. Get the genre from the route parameter.
   const searchGenre = String(req.params.genre).trim();
 
   // 2. Reject values that cannot be treated as strings.
   if (!searchGenre) {
-    throw new AppError(`Please enter valid data type`, 400);
+     throw new AppError("Please provide a valid genre", 400);
   }
 
   // 3. Filter the collection case-insensitively by genre.
-  const moviesByGenre = movies.filter((movie) =>
-    movie.genre.toLowerCase().includes(searchGenre.toLowerCase()),
-  );
+  const moviesByGenre = await fetchMovieByGenre(searchGenre);
 
   // 4. Return a 404 error when the genre has no matches.
   if (moviesByGenre.length === 0) {
