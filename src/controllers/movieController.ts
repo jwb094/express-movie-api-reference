@@ -1,7 +1,11 @@
 import { type Request, type Response } from "express";
 import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
-import { fetchAllMovies, fetchMovieById } from "../services/movieServices.js";
+import {
+  fetchAllMovies,
+  fetchMovieById,
+  fetchMovieByYear,
+} from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
   // 1. Fetch all movies from the database.
@@ -50,18 +54,17 @@ export async function getMovieById(req: Request, res: Response) {
 }
 
 // GET /api/movies/year/:year - return all movies for a given year.
-export function getMovieByYear(req: Request, res: Response) {
+export async function getMovieByYear(req: Request, res: Response) {
   // 1. Convert the route parameter to a number.
   const searchYear = Number(req.params.year);
 
   // 2. Reject missing, non-integer, or non-positive year values.
   if (!Number.isInteger(searchYear) || searchYear < 1) {
-    throw new AppError("Failure - Please provide a valid year", 400);
+    throw new AppError("Please provide a valid year", 400);
   }
 
   // 3. Filter the collection for movies matching the year.
-  const moviesByYear = movies.filter((movie) => movie.year === searchYear);
-
+  const moviesByYear = await fetchMovieByYear(searchYear);
   // 4. Return a 404 error when the year has no matches.
   if (moviesByYear.length === 0) {
     throw new AppError(`No movies found for year ${searchYear}`, 404);
