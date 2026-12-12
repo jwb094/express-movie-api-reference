@@ -8,6 +8,7 @@ import {
   fetchMovieByGenre,
   fetchMovieByRating,
   createMovieInDatabase,
+  updateMovieInDatabase,
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -223,7 +224,6 @@ export async function createMovie(req: Request, res: Response) {
   const language =
     typeof req.body.language === "string" ? req.body.language.trim() : null;
 
-    console.log(req.body);
   // 2
   const newMovie = await createMovieInDatabase(
     title,
@@ -245,7 +245,7 @@ export async function createMovie(req: Request, res: Response) {
 }
 
 // PUT /api/movies/:id - replace an existing movie's fields.
-export function updateMovie(req: Request, res: Response) {
+export async function updateMovie(req: Request, res: Response) {
   // 1. Locate the movie by route ID.
   const movieId = Number(req.params.id);
 
@@ -254,43 +254,45 @@ export function updateMovie(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  // 3. Find the movie's index in the collection.
-  const movieIndex = movies.findIndex((movie) => movie.id === movieId);
+  // 3. Replace the existing movie with the submitted fields.
+   const title = req.body.title.trim();
 
-  // 4. Return a 404 error when the movie does not exist.
-  if (movieIndex === -1) {
-    throw new AppError(`Movie not found`, 404);
-  }
+  const genre = req.body.genre.trim();
 
-  // 5. Read the fields from the validated request body.
-  const {
+  const director =
+    typeof req.body.director === "string"
+      ? req.body.director.trim()
+      : undefined;
+
+  const year = req.body.year;
+
+  const rating = req.body.rating ?? null;
+
+  const duration_minutes = req.body.durationMinutes ?? null;
+
+  const country =
+    typeof req.body.country === "string" ? req.body.country.trim() : null;
+
+  const language =
+    typeof req.body.language === "string" ? req.body.language.trim() : null;
+
+  const updatedMovie = await updateMovieInDatabase(
+    movieId,
     title,
-    genre,
     year,
+    duration_minutes,
     rating,
-    director,
-    durationMinutes,
     language,
     country,
-  } = req.body;
+    genre,
+    director,
+  );
 
-  // 6. Replace the existing movie with the submitted fields.
-  movies[movieIndex] = {
-    id: movieId,
-    title: title.trim(),
-    genre: genre.trim(),
-    year: Number(year),
-    rating: Number(rating),
-    director: director.trim(),
-    durationMinutes: Number(durationMinutes),
-    language: language.trim(),
-    country: country.trim(),
-  };
   // 7. Return the replaced movie.
   return res.status(200).json({
     success: true,
     message: "Movie updated successfully",
-    data: movies[movieIndex],
+    data: updatedMovie,
   });
 }
 

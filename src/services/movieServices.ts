@@ -343,24 +343,24 @@ export async function updateMovieInDatabase(
       );
 
       if (directorResult.rows.length === 0) {
-        throw new AppError("Invalid director. Director not found.", 404);
+        throw new AppError("Invalid director. Director not found.", 400);
       }
       directorId = directorResult.rows[0].id;
     }
     //  5. Update the movie record in the movies table.
     const updatedMovie = await client.query(
       `
-      UPDATE movies
-      SET
-        title = $1,
-        release_year = $2,
-        rating = $3,
-        duration_minutes = $4,
-        language = $5,
-        country = $6,
-        director_id = $7
-      WHERE id = $8
-      RETURNING id;`,
+  UPDATE movies
+  SET
+    title = $1,
+    release_year = $2,
+    rating = $3,
+    duration_minutes = $4,
+    language = $5,
+    country = $6,
+    director_id = $7
+  WHERE id = $8;
+  `,
       [
         title,
         release_year,
@@ -373,7 +373,7 @@ export async function updateMovieInDatabase(
       ],
     );
 
-    const updateMovieID = updatedMovie.rows[0].id;
+    //const updateMovieID = updatedMovie.rows[0].id;
     // 6. Get genre ID through name
     const genreResult = await client.query(
       `SELECT id
@@ -389,7 +389,29 @@ export async function updateMovieInDatabase(
     } else {
       genreId = genreResult.rows[0].id;
     }
+    //  7. Replace the movie's genre relationship in movie_genres BY 1st DELETE then INSERT
+    await client.query(
+      `DELETE FROM movie_genres
+      WHERE movie_id = $1;`,
+      [movieId],
+    );
+
+    await client.query(
+      `INSERT INTO movie_genres (movie_id, genre_id)
+      VALUES ($1, $2);`,
+      [movieId, genreId],
+    );
+
+    // 8. Retrieve the updated movie with fetchMovieById.
+    const recentlyUpdatedMovie = await fetchMovieById(movieId, client);
+    if (!recentlyUpdatedMovie) {
+      throw new AppError("Movie not found after update.", 404);
+    }
+    // 9. Commit the transaction and return the updated movie.
+    await client.query("COMMIT");
+    return recentlyUpdatedMovie;
   } catch (error) {
+    //10. Roll back the transaction and release the client on failure or completion.
     await client.query("ROLLBACK");
     throw error;
   } finally {
@@ -397,8 +419,8 @@ export async function updateMovieInDatabase(
   }
 
   // TODO: 6. Resolve the genre name to a genre ID.
-  // TODO: 7. Replace the movie's genre relationship in movie_genres.
+
   // TODO: 8. Retrieve the updated movie with fetchMovieById.
   // TODO: 9. Commit the transaction and return the updated movie.
-  // TODO: 10. Roll back the transaction and release the client on failure or completion.
+  // TODO:
 }
