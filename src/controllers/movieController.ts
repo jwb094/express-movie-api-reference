@@ -6,7 +6,8 @@ import {
   fetchMovieById,
   fetchMovieByYear,
   fetchMovieByGenre,
-  fetchMovieByRating
+  fetchMovieByRating,
+  createMovieInDatabase,
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -87,7 +88,7 @@ export async function getMovieByGenre(req: Request, res: Response) {
 
   // 2. Reject values that cannot be treated as strings.
   if (!searchGenre) {
-     throw new AppError("Please provide a valid genre", 400);
+    throw new AppError("Please provide a valid genre", 400);
   }
 
   // 3. Filter the collection case-insensitively by genre.
@@ -117,7 +118,7 @@ export async function getMovieByRating(req: Request, res: Response) {
   }
 
   // 3. Fetch movies with ratings at or above the threshold from the database.
-  const moviesByRating = await fetchMovieByRating(rating)
+  const moviesByRating = await fetchMovieByRating(rating);
 
   // 4. Return a 404 error when no movie meets the threshold.
   if (moviesByRating.length === 0) {
@@ -160,43 +161,86 @@ export function deleteMovieById(req: Request, res: Response) {
 }
 
 // POST /api/movies - generate an ID and add a new movie.
-export function createMovie(req: Request, res: Response) {
+// export async function createMovie(req: Request, res: Response) {
+//   // 1. Read movie fields from the validated request body.
+//   const {
+//     title,
+//     genre,
+//     year,
+//     rating,
+//     director,
+//     durationMinutes,
+//     language,
+//     country,
+//   } = req.body ?? {};
+
+//   // 2. Generate the next available ID.
+//   const id = Math.max(0, ...movies.map((movie) => movie.id)) + 1;
+
+//   // 3. Normalize optional fields and build the new movie.
+//   const newMovie = {
+//     id,
+//     title: title.trim(),
+//     genre: genre.trim(),
+//     year,
+//     rating: rating ?? 0,
+//     director: typeof director === "string" ? director.trim() : "Unknown",
+//     durationMinutes: durationMinutes ?? 0,
+//     language: typeof language === "string" ? language.trim() : "Unknown",
+//     country: typeof country === "string" ? country.trim() : "Unknown",
+//   };
+
+//   // 4. Add the normalized movie to the shared collection.
+//  // movies.push(newMovie);
+//   const result =  await createMovieInDatabase(newMovie);
+//   // 5. Return the newly created movie.
+//   return res.status(201).json({
+//     success: true,
+//     message: "New Movie has been created",
+//     newMovie,
+//   });
+// }
+export async function createMovie(req: Request, res: Response) {
   // 1. Read movie fields from the validated request body.
-  const {
+  const title = req.body.title.trim();
+
+  const genre = req.body.genre.trim();
+
+  const director =
+    typeof req.body.director === "string"
+      ? req.body.director.trim()
+      : undefined;
+
+  const year = req.body.year;
+
+  const rating = req.body.rating ?? null;
+
+  const duration_minutes = req.body.durationMinutes ?? null;
+
+  const country =
+    typeof req.body.country === "string" ? req.body.country.trim() : null;
+
+  const language =
+    typeof req.body.language === "string" ? req.body.language.trim() : null;
+
+    console.log(req.body);
+  // 2
+  const newMovie = await createMovieInDatabase(
     title,
-    genre,
     year,
+    duration_minutes,
     rating,
-    director,
-    durationMinutes,
     language,
     country,
-  } = req.body ?? {};
+    genre,
+    director,
+  );
 
-  // 2. Generate the next available ID.
-  const id = Math.max(0, ...movies.map((movie) => movie.id)) + 1;
-
-  // 3. Normalize optional fields and build the new movie.
-  const newMovie = {
-    id,
-    title: title.trim(),
-    genre: genre.trim(),
-    year,
-    rating: rating ?? 0,
-    director: typeof director === "string" ? director.trim() : "Unknown",
-    durationMinutes: durationMinutes ?? 0,
-    language: typeof language === "string" ? language.trim() : "Unknown",
-    country: typeof country === "string" ? country.trim() : "Unknown",
-  };
-
-  // 4. Add the normalized movie to the shared collection.
-  movies.push(newMovie);
-
-  // 5. Return the newly created movie.
+  // 3 Return the newly created movie.
   return res.status(201).json({
     success: true,
     message: "New Movie has been created",
-    newMovie,
+    data: newMovie,
   });
 }
 
