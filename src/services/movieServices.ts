@@ -306,3 +306,99 @@ export async function createMovieInDatabase(
     client.release();
   }
 }
+
+export async function updateMovieInDatabase(
+  movieId: number,
+  title: string,
+  release_year: number,
+  duration_minutes: number | null,
+  rating: number | null,
+  language: string | null,
+  country: string | null,
+  genre: string,
+  director?: string,
+) {
+  // TODO: 1. Open a database transaction.
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // TODO: 2. Verify that the movie exists.
+    const existingMovie = await fetchMovieById(movieId, client);
+
+    if (!existingMovie) {
+      throw new AppError("Invalid movie. Movie not found.", 404);
+    }
+
+    //3. Find the director ID if a director was supplied.
+    let directorId: string | null = null;
+
+    if (director) {
+      const directorResult = await client.query(
+        `SELECT id
+         FROM directors
+         WHERE LOWER(CONCAT(first_name, ' ', last_name)) = LOWER($1)`,
+        [director],
+      );
+
+      if (directorResult.rows.length === 0) {
+        throw new AppError("Invalid director. Director not found.", 404);
+      }
+      directorId = directorResult.rows[0].id;
+    }
+    //  5. Update the movie record in the movies table.
+    const updatedMovie = await client.query(
+      `
+      UPDATE movies
+      SET
+        title = $1,
+        release_year = $2,
+        rating = $3,
+        duration_minutes = $4,
+        language = $5,
+        country = $6,
+        director_id = $7
+      WHERE id = $8
+      RETURNING id;`,
+      [
+        title,
+        release_year,
+        rating,
+        duration_minutes,
+        language,
+        country,
+        directorId,
+        movieId,
+      ],
+    );
+
+    const updateMovieID = updatedMovie.rows[0].id;
+    // 6. Get genre ID through name
+    const genreResult = await client.query(
+      `SELECT id
+       FROM genres
+       WHERE name ILIKE $1`,
+      [genre],
+    );
+
+    let genreId: string;
+
+    if (genreResult.rows.length === 0) {
+      throw new AppError("Invalid genre. Genre not found.", 400);
+    } else {
+      genreId = genreResult.rows[0].id;
+    }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  // TODO: 6. Resolve the genre name to a genre ID.
+  // TODO: 7. Replace the movie's genre relationship in movie_genres.
+  // TODO: 8. Retrieve the updated movie with fetchMovieById.
+  // TODO: 9. Commit the transaction and return the updated movie.
+  // TODO: 10. Roll back the transaction and release the client on failure or completion.
+}
