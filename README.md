@@ -1,6 +1,6 @@
 # Movie API
 
-A small Express and TypeScript REST API for learning how an API is organized. It connects to PostgreSQL at startup and verifies the connection before it begins listening, but its movie CRUD operations still use an in-memory array, so movie changes are lost when the server restarts. It is an educational project, not a persistent production service.
+A small Express and TypeScript REST API for learning how an API is organized. It connects to PostgreSQL at startup and verifies the connection before it begins listening, and its movie CRUD operations now query PostgreSQL through a service layer, so movie changes persist across server restarts. It is an educational project.
 
 ## What the project demonstrates
 
@@ -23,9 +23,11 @@ movie-api/
 │   │   ├── database.ts          # pg Pool + connectDatabase() startup check
 │   │   └── env.ts               # loads .env and validates PORT / NODE_ENV / DATABASE_URL
 │   ├── controllers/
-│   │   └── movieController.ts   # in-memory CRUD handlers
+│   │   └── movieController.ts   # PostgreSQL-backed CRUD handlers
 │   ├── data/
-│   │   └── movie.ts             # 25 sample movies held in an array
+│   │   └── movie.ts             # 25 sample movies (legacy seed data)
+│   ├── services/
+│   │   └── movieServices.ts     # SQL queries against PostgreSQL
 │   ├── middleware/
 │   │   ├── errorHandler.ts
 │   │   ├── requestLogger.ts
@@ -82,7 +84,7 @@ npm start
 
 The application depends on PostgreSQL at startup. [`src/config/database.ts`](./src/config/database.ts) creates a reusable `pg` connection pool from `DATABASE_URL`, and `connectDatabase()` runs `SELECT NOW()` against it as a connection check. [`src/server.ts`](./src/server.ts) awaits that check before calling `app.listen()`, so a reachable database is a precondition for serving requests.
 
-> **Current scope:** the pool is used only for the startup `SELECT NOW()` check. The exported `pool` is not yet queried by the movie controllers, which still read and write the in-memory array in [`src/data/movie.ts`](./src/data/movie.ts). Connecting to PostgreSQL therefore does not yet persist movies.
+> **Current scope:** the pool is queried by the movie services in `src/services/movieServices.ts`, which the controllers call. Movies are persisted in PostgreSQL.
 
 ### 1. Install and start PostgreSQL
 
@@ -285,7 +287,7 @@ Each record contains these fields:
 | `language` | string | Primary language. |
 | `country` | string | Country associated with the production. |
 
-The data file contains 25 sample records. They are examples, not a complete or authoritative catalog. `src/data/movie.ts` exports this array as shared in-memory state; the controllers in [`src/controllers/movieController.ts`](./src/controllers/movieController.ts) find, filter, mutate, and splice it directly. PostgreSQL is connected at startup (see above) but does not yet store these records, so creates, updates, and deletes are lost on restart.
+The data is stored in PostgreSQL. `src/services/movieServices.ts` runs SQL queries against the pool, and the controllers in [`src/controllers/movieController.ts`](./src/controllers/movieController.ts) call those services. `src/data/movie.ts` holds 25 legacy sample records and is no longer the source of truth.
 
 Example record:
 
@@ -343,7 +345,7 @@ Client request: GET /api/movies
 +-----------------------------------------------+
 | getAllMovies controller                       |
 |  1. const movies = await fetchAllMovies()     |
-|     (reads in-memory array / DB in future)    |
+|     (reads from PostgreSQL via service)       |
 |  2. if (movies.length === 0)                  |
 |       -> 204 No Content                       |
 |  3. else -> 200 OK { success, count, data }  |
@@ -443,8 +445,6 @@ Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DAT
 
 ## Ideas for extending the project
 
-- Replace the in-memory array with PostgreSQL queries through the existing `pool` in [`src/config/database.ts`](./src/config/database.ts), so movies persist across restarts.
-- Add a `movies` table schema (and migrations or a seed script for the 25 sample records).
 - Add automated tests for success, validation, and not-found cases.
 - Add pagination and sorting to the collection endpoint.
 - Enable the commented-out health-check endpoint in [`src/server.ts`](./src/server.ts) (optionally reporting database status), and close the pool gracefully on shutdown.
