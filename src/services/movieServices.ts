@@ -1,6 +1,11 @@
 import { pool } from "../config/database.js";
 import type { PoolClient } from "pg";
 import { AppError } from "../utils/AppError.js";
+/**
+ * Retrieve all movies from PostgreSQL.
+ *
+ * @return {Promise<any[]>} Array of movie rows.
+ */
 // Retrieve all movies from PostgreSQL.
 export async function fetchAllMovies() {
   const result = await pool.query(`
@@ -34,43 +39,14 @@ export async function fetchAllMovies() {
   return result.rows;
 }
 
+/**
+ * Retrieve a single movie by ID from PostgreSQL.
+ *
+ * @param {number} movieId - The movie ID to look up.
+ * @param {PoolClient} [client] - Optional transaction client.
+ * @return {Promise<any>} The matching movie row or undefined.
+ */
 // Retrieve a single movie by ID from PostgreSQL.
-// export async function fetchMovieById(movieId: number) {
-//   const result = await pool.query(
-//     `
-//     SELECT
-//       m.id,
-//       m.title,
-//       m.release_year,
-//       m.rating,
-//       m.duration_minutes,
-//       m.language,
-//       m.country,
-//       CONCAT(d.first_name, ' ', d.last_name) AS director,
-//       COALESCE(
-//             ARRAY_AGG(DISTINCT g.name) FILTER (WHERE g.name IS NOT NULL),
-//             ARRAY[]::varchar[]
-//         ) AS genres
-//     FROM movies m
-//     LEFT JOIN directors d
-//       ON m.director_id = d.id
-//     LEFT JOIN movie_genres mg
-//       ON m.id = mg.movie_id
-//     LEFT JOIN genres g
-//       ON mg.genre_id = g.id
-//       WHERE m.id = $1
-//     GROUP BY
-//       m.id,
-//       d.first_name,
-//       d.last_name
-//     ORDER BY m.id;
-//   `,
-//     [movieId],
-//   );
-
-//   return result.rows[0];
-// }
-
 export async function fetchMovieById(movieId: number, client?: PoolClient) {
   const db = client ?? pool;
 
@@ -100,6 +76,12 @@ export async function fetchMovieById(movieId: number, client?: PoolClient) {
   return result.rows[0];
 }
 
+/**
+ * Retrieve all movies released in a given year from PostgreSQL.
+ *
+ * @param {number} year - The release year to filter by.
+ * @return {Promise<any[]>} Array of matching movie rows.
+ */
 // Retrieve all movies by release year from PostgreSQL.
 export async function fetchMovieByYear(year: number) {
   const result = await pool.query(
@@ -137,6 +119,12 @@ export async function fetchMovieByYear(year: number) {
   return result.rows;
 }
 
+/**
+ * Retrieve all movies matching a genre from PostgreSQL.
+ *
+ * @param {string} genre - The genre name to search (case-insensitive).
+ * @return {Promise<any[]>} Array of matching movie rows.
+ */
 // Retrieve all movies by Genre from PostgreSQL.
 export async function fetchMovieByGenre(genre: string) {
   const result = await pool.query(
@@ -174,6 +162,12 @@ export async function fetchMovieByGenre(genre: string) {
   return result.rows;
 }
 
+/**
+ * Retrieve all movies with a rating at or above the threshold from PostgreSQL.
+ *
+ * @param {number} rating - The minimum rating.
+ * @return {Promise<any[]>} Array of matching movie rows.
+ */
 // Retrieve all movies by release year from PostgreSQL.
 export async function fetchMovieByRating(rating: number) {
   const result = await pool.query(
@@ -211,6 +205,19 @@ export async function fetchMovieByRating(rating: number) {
   return result.rows;
 }
 
+/**
+ * Create a new movie in PostgreSQL within a transaction.
+ *
+ * @param {string} title - Movie title.
+ * @param {number} release_year - Release year.
+ * @param {number|null} duration_minutes - Runtime in minutes.
+ * @param {number|null} rating - Movie rating.
+ * @param {string|null} language - Primary language.
+ * @param {string|null} country - Country of production.
+ * @param {string} genre - Genre name.
+ * @param {string} [director] - Director full name.
+ * @return {Promise<any>} The newly created movie row.
+ */
 export async function createMovieInDatabase(
   title: string,
   release_year: number,
@@ -307,6 +314,20 @@ export async function createMovieInDatabase(
   }
 }
 
+/**
+ * Update an existing movie in PostgreSQL within a transaction.
+ *
+ * @param {number} movieId - The movie ID to update.
+ * @param {string} title - Movie title.
+ * @param {number} release_year - Release year.
+ * @param {number|null} duration_minutes - Runtime in minutes.
+ * @param {number|null} rating - Movie rating.
+ * @param {string|null} language - Primary language.
+ * @param {string|null} country - Country of production.
+ * @param {string} genre - Genre name.
+ * @param {string} [director] - Director full name.
+ * @return {Promise<any>} The updated movie row.
+ */
 export async function updateMovieInDatabase(
   movieId: number,
   title: string,
@@ -373,7 +394,6 @@ export async function updateMovieInDatabase(
       ],
     );
 
-    //const updateMovieID = updatedMovie.rows[0].id;
     // 6. Get genre ID through name
     const genreResult = await client.query(
       `SELECT id
