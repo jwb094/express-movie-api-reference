@@ -307,9 +307,11 @@ export async function patchMovie(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  const title = req.body.title.trim();
+  const title =
+    typeof req.body.title === "string" ? req.body.title.trim() : undefined;
 
-  const genre = req.body.genre.trim();
+  const genre =
+    typeof req.body.genre === "string" ? req.body.genre.trim() : undefined;
 
   const director =
     typeof req.body.director === "string"
@@ -318,15 +320,17 @@ export async function patchMovie(req: Request, res: Response) {
 
   const year = req.body.year;
 
-  const rating = req.body.rating ?? null;
-
-  const duration_minutes = req.body.durationMinutes ?? null;
+  const rating = req.body.rating ?? undefined;
+  const duration_minutes = req.body.durationMinutes ?? undefined;
 
   const country =
-    typeof req.body.country === "string" ? req.body.country.trim() : null;
+    typeof req.body.country === "string" ? req.body.country.trim() : undefined;
 
   const language =
-    typeof req.body.language === "string" ? req.body.language.trim() : null;
+    typeof req.body.language === "string"
+      ? req.body.language.trim()
+      : undefined;
+  
 
   const patchedMovie = await patchMovieInDatabase(
     movieId,

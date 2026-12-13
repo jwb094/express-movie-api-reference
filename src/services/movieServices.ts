@@ -522,10 +522,10 @@ export async function patchMovieInDatabase(
 
     // dynamically build sql + Execute
     if (fields.length > 0) {
-    const assignments = fields
-      .map((field, index) => `${field} = $${index + 1}`)
-      .join(", ");
-    const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
+      const assignments = fields
+        .map((field, index) => `${field} = $${index + 1}`)
+        .join(", ");
+      const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
 
       await client.query(updateQuery, [...values, movieId]);
     }
