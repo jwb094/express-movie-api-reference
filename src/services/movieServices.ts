@@ -499,9 +499,9 @@ export async function patchMovieInDatabase(
       fields.push("country");
       values.push(country);
     }
-    if (genre !== undefined) {
-      fields.push("genre");
-      values.push(genre);
+
+    if (fields.length === 0) {
+      throw new AppError("No fields provided for update.", 400);
     }
 
     // dynamically build sql + Execute
@@ -512,7 +512,7 @@ export async function patchMovieInDatabase(
 
     await client.query(updateQuery, [...values, movieId]);
 
-        // 8. Retrieve the patch movie with fetchMovieById.
+    // 8. Retrieve the patch movie with fetchMovieById.
     const recentlyPatchecUpdatedMovie = await fetchMovieById(movieId, client);
     if (!recentlyPatchecUpdatedMovie) {
       throw new AppError("Movie not found after update.", 404);
