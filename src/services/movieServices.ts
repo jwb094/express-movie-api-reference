@@ -7,7 +7,10 @@ import { AppError } from "../utils/AppError.js";
  * @return {Promise<any[]>} Array of movie rows.
  */
 // Retrieve all movies from PostgreSQL.
-export async function fetchAllMovies(pageNo:number,limit:number) {
+export async function fetchAllMovies(pageNo:number,
+limit:number,
+sortBy:string,
+orderBy:string) {
   const offset = (pageNo - 1) * limit;
   const result = await pool.query(`
     SELECT
@@ -34,7 +37,7 @@ export async function fetchAllMovies(pageNo:number,limit:number) {
       m.id,
       d.first_name,
       d.last_name
-    ORDER BY m.id
+    ORDER BY m.${sortBy} ${orderBy}
     LIMIT $1
     OFFSET $2;
   `,[limit,offset]);
@@ -566,7 +569,7 @@ export async function patchMovieInDatabase(
 
       const genreId = genreResult.rows[0].id;
 
-      c;
+      
 
       await client.query(
         `INSERT INTO movie_genres (movie_id, genre_id)

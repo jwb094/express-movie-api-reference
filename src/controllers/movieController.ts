@@ -18,6 +18,41 @@ export async function getAllMovies(req: Request, res: Response) {
   let page: number = Number(req.query.page ?? 1);
   let limit: number = Number(req.query.limit ?? 10);
 
+  const allowedSortFields = ["title", "release_year", "rating", "id"];
+  const allowedSortOrders = ["asc", "desc"];
+
+  // 1. Extract query parameters.
+  const sortByQuery = req.query.sortBy;
+  const orderByQuery = req.query.order;
+
+  // 2. Apply defaults and normalise sorting direction.
+  const sortBy = typeof sortByQuery === "string" ? sortByQuery : "id";
+
+  const orderBy =
+    typeof orderByQuery === "string" ? orderByQuery.toLowerCase() : "asc";
+
+  // 3. Validate sorting field.
+  if (
+    sortByQuery !== undefined &&
+    (typeof sortByQuery !== "string" || !allowedSortFields.includes(sortBy))
+  ) {
+    throw new AppError(
+      `Invalid sort field. Allowed fields: ${allowedSortFields.join(", ")}`,
+      400,
+    );
+  }
+
+  // 4. Validate sorting direction.
+  if (
+    orderByQuery !== undefined &&
+    (typeof orderByQuery !== "string" || !allowedSortOrders.includes(orderBy))
+  ) {
+    throw new AppError(
+      `Invalid sort order. Allowed orders: ${allowedSortOrders.join(", ")}`,
+      400,
+    );
+  }
+
   if (!Number.isInteger(page) || page < 1) {
     throw new AppError("Please provide a valid positive integer for page", 400);
   }
@@ -29,7 +64,7 @@ export async function getAllMovies(req: Request, res: Response) {
   }
 
   // 1. Fetch all movies from the database.
-  const movies = await fetchAllMovies(page, limit);
+  const movies = await fetchAllMovies(page, limit, sortBy, orderBy);
   const totalMoviesCount = await fetchTotalMovies();
   // 2. Check whether the shared collection is empty.
   if (movies.length === 0) {
