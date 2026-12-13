@@ -439,6 +439,20 @@ export async function updateMovieInDatabase(
   }
 }
 
+/**
+ * Apply the supplied movie field changes in a PostgreSQL transaction.
+ *
+ * @param {number} movieId - The ID of the movie to update.
+ * @param {string|undefined} title - Updated movie title, if supplied.
+ * @param {number|undefined} release_year - Updated release year, if supplied.
+ * @param {number|undefined} duration_minutes - Updated runtime, if supplied.
+ * @param {number|undefined} rating - Updated rating, if supplied.
+ * @param {string|undefined} language - Updated language, if supplied.
+ * @param {string|undefined} country - Updated country, if supplied.
+ * @param {string|undefined} genre - Updated genre name, if supplied.
+ * @param {string} [director] - Updated director's full name, if supplied.
+ * @return {Promise<any>} The updated movie row.
+ */
 export async function patchMovieInDatabase(
   movieId: number,
   title: string | undefined,
@@ -539,11 +553,7 @@ export async function patchMovieInDatabase(
 
       const genreId = genreResult.rows[0].id;
 
-      await client.query(
-        `DELETE FROM movie_genres
-         WHERE movie_id = $1`,
-        [movieId],
-      );
+      c;
 
       await client.query(
         `INSERT INTO movie_genres (movie_id, genre_id)
@@ -566,6 +576,45 @@ export async function patchMovieInDatabase(
     throw error;
   } finally {
     // 9. Release the database client.
+    client.release();
+  }
+}
+
+/**
+ * Delete a movie from PostgreSQL.
+ *
+ * @param {number} movieId - The ID of the movie to delete.
+ * @return {Promise<void>} Resolves when the movie has been deleted.
+ */
+export async function deleteMovieInDatabase(movieId: number) {
+  // : 1. Open a database transaction.
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 2. Verify that the movie exists.
+    const existingMovie = await fetchMovieById(movieId, client);
+
+    if (!existingMovie) {
+      throw new AppError("Invalid movie. Movie not found.", 404);
+    }
+    // 3. Delete Movie Record
+    await client.query(
+      `
+      DELETE FROM movies
+      WHERE id = $1
+    `,
+      [movieId],
+    );
+    // 4
+    await client.query("COMMIT");
+  } catch (error) {
+    // 5. Roll back the transaction and release the client on failure or completion.
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    // 6. Release the database client.
     client.release();
   }
 }

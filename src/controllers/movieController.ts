@@ -10,6 +10,7 @@ import {
   createMovieInDatabase,
   updateMovieInDatabase,
   patchMovieInDatabase,
+  deleteMovieInDatabase
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -136,8 +137,8 @@ export async function getMovieByRating(req: Request, res: Response) {
 }
 
 // DELETE /api/movies/:id - remove a movie and confirm the deletion.
-export function deleteMovieById(req: Request, res: Response) {
-  // 1. Convert the route parameter to a numeric ID.
+export async function deleteMovie(req: Request, res: Response) {
+    // 1. Convert the route parameter to a numeric ID.
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
@@ -145,63 +146,17 @@ export function deleteMovieById(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  // 3. Locate the movie's index in the collection.
-  const movieIndex = movies.findIndex((movie) => movie.id === movieId);
+  // 3.Call Method to Delete 
+  await deleteMovieInDatabase(movieId);
 
-  // 4. Return a 404 error when the movie does not exist.
-  if (movieIndex === -1) {
-    throw new AppError("Movie not found", 404);
-  }
-  // 5. Remove the movie from the shared collection.
-  movies.splice(movieIndex, 1);
-
-  // 6. Confirm that the movie was deleted.
   return res.status(200).json({
     success: true,
     message: "Movie deleted successfully",
   });
 }
 
+
 // POST /api/movies - generate an ID and add a new movie.
-// export async function createMovie(req: Request, res: Response) {
-//   // 1. Read movie fields from the validated request body.
-//   const {
-//     title,
-//     genre,
-//     year,
-//     rating,
-//     director,
-//     durationMinutes,
-//     language,
-//     country,
-//   } = req.body ?? {};
-
-//   // 2. Generate the next available ID.
-//   const id = Math.max(0, ...movies.map((movie) => movie.id)) + 1;
-
-//   // 3. Normalize optional fields and build the new movie.
-//   const newMovie = {
-//     id,
-//     title: title.trim(),
-//     genre: genre.trim(),
-//     year,
-//     rating: rating ?? 0,
-//     director: typeof director === "string" ? director.trim() : "Unknown",
-//     durationMinutes: durationMinutes ?? 0,
-//     language: typeof language === "string" ? language.trim() : "Unknown",
-//     country: typeof country === "string" ? country.trim() : "Unknown",
-//   };
-
-//   // 4. Add the normalized movie to the shared collection.
-//  // movies.push(newMovie);
-//   const result =  await createMovieInDatabase(newMovie);
-//   // 5. Return the newly created movie.
-//   return res.status(201).json({
-//     success: true,
-//     message: "New Movie has been created",
-//     newMovie,
-//   });
-// }
 export async function createMovie(req: Request, res: Response) {
   // 1. Read movie fields from the validated request body.
   const title = req.body.title.trim();

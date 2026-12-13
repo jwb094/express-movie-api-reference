@@ -6,7 +6,7 @@ import { getAllMovies,
     getMovieByYear,
     getMovieByGenre,
     getMovieByRating,
-    deleteMovieById,
+    deleteMovie,
     createMovie,
     updateMovie,
     patchMovie } from "../controllers/movieController.js"; 
@@ -41,7 +41,7 @@ router.patch("/:id", validatePatchMovie,patchMovie);
 router.post("/", validateCreateMovie, createMovie);
 
 // DELETE /api/movies/:id - remove a movie.
-router.delete("/:id",deleteMovieById); 
+router.delete("/:id",deleteMovie); 
 
 // Register this router under /api/movies.
 export default router; 
