@@ -9,6 +9,7 @@ import {
   fetchMovieByRating,
   createMovieInDatabase,
   updateMovieInDatabase,
+  patchMovieInDatabase,
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
@@ -255,7 +256,7 @@ export async function updateMovie(req: Request, res: Response) {
   }
 
   // 3. Replace the existing movie with the submitted fields.
-   const title = req.body.title.trim();
+  const title = req.body.title.trim();
 
   const genre = req.body.genre.trim();
 
@@ -297,7 +298,7 @@ export async function updateMovie(req: Request, res: Response) {
 }
 
 // PATCH /api/movies/:id - merge supplied fields into an existing movie.
-export function patchMovie(req: Request, res: Response) {
+export async function patchMovie(req: Request, res: Response) {
   // 1. Locate the movie by route ID.
   const movieId = Number(req.params.id);
 
@@ -306,45 +307,77 @@ export function patchMovie(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  // 3. Find the movie's index in the collection.
-  const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-  // 4. Return a 404 error when the movie does not exist.
-  if (movieIndex === -1) {
-    throw new AppError("Movie not found", 404);
-  }
+  const title = req.body.title.trim();
 
-  // 5. Read the fields supplied in the validated request body.
-  const {
+  const genre = req.body.genre.trim();
+
+  const director =
+    typeof req.body.director === "string"
+      ? req.body.director.trim()
+      : undefined;
+
+  const year = req.body.year;
+
+  const rating = req.body.rating ?? null;
+
+  const duration_minutes = req.body.durationMinutes ?? null;
+
+  const country =
+    typeof req.body.country === "string" ? req.body.country.trim() : null;
+
+  const language =
+    typeof req.body.language === "string" ? req.body.language.trim() : null;
+
+  const patchedMovie = await patchMovieInDatabase(
+    movieId,
     title,
-    genre,
     year,
+    duration_minutes,
     rating,
-    director,
-    durationMinutes,
     language,
     country,
-  } = req.body ?? {};
+    genre,
+    director,
+  );
+  // 3. Find the movie's index in the collection.
+  // const movieIndex = movies.findIndex((movie) => movie.id === movieId);
+  // 4. Return a 404 error when the movie does not exist.
+  // if (movieIndex === -1) {
+  //   throw new AppError("Movie not found", 404);
+  // }
+
+  // 5. Read the fields supplied in the validated request body.
+  // const {
+  //   title,
+  //   genre,
+  //   year,
+  //   rating,
+  //   director,
+  //   durationMinutes,
+  //   language,
+  //   country,
+  // } = req.body ?? {};
 
   // 6. Merge supplied updates into the existing movie.
-  const updatedMovie = {
-    ...movies[movieIndex],
-    ...(title !== undefined && { title: title.trim() }),
-    ...(genre !== undefined && { genre: genre.trim() }),
-    ...(year !== undefined && { year }),
-    ...(rating !== undefined && { rating }),
-    ...(director !== undefined && { director: director.trim() }),
-    ...(durationMinutes !== undefined && { durationMinutes }),
-    ...(language !== undefined && { language: language.trim() }),
-    ...(country !== undefined && { country: country.trim() }),
-  };
+  // const updatedMovie = {
+  //   ...movies[movieIndex],
+  //   ...(title !== undefined && { title: title.trim() }),
+  //   ...(genre !== undefined && { genre: genre.trim() }),
+  //   ...(year !== undefined && { year }),
+  //   ...(rating !== undefined && { rating }),
+  //   ...(director !== undefined && { director: director.trim() }),
+  //   ...(durationMinutes !== undefined && { durationMinutes }),
+  //   ...(language !== undefined && { language: language.trim() }),
+  //   ...(country !== undefined && { country: country.trim() }),
+  // };
 
   // 7. Store the merged movie in the collection.
-  movies[movieIndex] = updatedMovie;
+  //movies[movieIndex] = updatedMovie;
 
   // 8. Return the updated movie.
   return res.status(200).json({
     success: true,
     message: "Movie updated successfully",
-    data: movies[movieIndex],
+    data: patchedMovie,
   });
 }

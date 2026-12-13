@@ -444,3 +444,87 @@ export async function updateMovieInDatabase(
   // TODO: 9. Commit the transaction and return the updated movie.
   // TODO:
 }
+
+export async function patchMovieInDatabase(
+  movieId: number,
+  title: string | undefined,
+  release_year: number | undefined,
+  duration_minutes: number | undefined,
+  rating: number | undefined,
+  language: string | undefined,
+  country: string | undefined,
+  genre: string | undefined,
+  director?: string,
+) {
+  // : 1. Open a database transaction.
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 2. Verify that the movie exists.
+    const existingMovie = await fetchMovieById(movieId, client);
+
+    if (!existingMovie) {
+      throw new AppError("Invalid movie. Movie not found.", 404);
+    }
+    //
+    const fields = [];
+    const values = [];
+    if (title !== undefined) {
+      fields.push("title");
+      values.push(title);
+      // Add title to the UPDATE query
+    }
+
+    if (release_year !== undefined) {
+      fields.push("release_year");
+      values.push(release_year);
+    }
+    if (duration_minutes !== undefined) {
+      fields.push("duration_minutes");
+      values.push(duration_minutes);
+    }
+
+    if (rating !== undefined) {
+      fields.push("rating");
+      values.push(rating);
+    }
+    if (language !== undefined) {
+      fields.push("language");
+      values.push(language);
+    }
+
+    if (country !== undefined) {
+      fields.push("country");
+      values.push(country);
+    }
+    if (genre !== undefined) {
+      fields.push("genre");
+      values.push(genre);
+    }
+
+    // dynamically build sql + Execute
+    const assignments = fields
+      .map((field, index) => `${field} = $${index + 1}`)
+      .join(", ");
+    const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
+
+    await client.query(updateQuery, [...values, movieId]);
+
+        // 8. Retrieve the patch movie with fetchMovieById.
+    const recentlyPatchecUpdatedMovie = await fetchMovieById(movieId, client);
+    if (!recentlyPatchecUpdatedMovie) {
+      throw new AppError("Movie not found after update.", 404);
+    }
+    //  Commit the transaction and return the patched movie.
+    await client.query("COMMIT");
+    return recentlyPatchecUpdatedMovie;
+  } catch (error) {
+    //. Roll back the transaction and release the client on failure or completion.
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
