@@ -7,7 +7,8 @@ import { AppError } from "../utils/AppError.js";
  * @return {Promise<any[]>} Array of movie rows.
  */
 // Retrieve all movies from PostgreSQL.
-export async function fetchAllMovies() {
+export async function fetchAllMovies(pageNo:number,limit:number) {
+  const offset = (pageNo - 1) * limit;
   const result = await pool.query(`
     SELECT
       m.id,
@@ -33,10 +34,22 @@ export async function fetchAllMovies() {
       m.id,
       d.first_name,
       d.last_name
-    ORDER BY m.id;
-  `);
+    ORDER BY m.id
+    LIMIT $1
+    OFFSET $2;
+  `,[limit,offset]);
 
   return result.rows;
+}
+
+/**
+ * Retrieve the total number of movies from PostgreSQL.
+ *
+ * @return {Promise<number>} The total movie count.
+ */
+export async function fetchTotalMovies(): Promise<number> {
+  const result = await pool.query("SELECT COUNT(*) FROM movies;");
+  return Number(result.rows[0].count);
 }
 
 /**

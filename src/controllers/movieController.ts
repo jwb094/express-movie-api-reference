@@ -10,19 +10,38 @@ import {
   createMovieInDatabase,
   updateMovieInDatabase,
   patchMovieInDatabase,
-  deleteMovieInDatabase
+  deleteMovieInDatabase,
+  fetchTotalMovies,
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
+  let page: number = Number(req.query.page ?? 1);
+  let limit: number = Number(req.query.limit ?? 10);
+
+  if (!Number.isInteger(page) || page < 1) {
+    throw new AppError("Please provide a valid positive integer for page", 400);
+  }
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new AppError(
+      "Please provide a valid positive integer for limit",
+      400,
+    );
+  }
+
   // 1. Fetch all movies from the database.
-  const movies = await fetchAllMovies();
+  const movies = await fetchAllMovies(page, limit);
+  const totalMoviesCount = await fetchTotalMovies();
   // 2. Check whether the shared collection is empty.
   if (movies.length === 0) {
-    return res.status(204).json({
+    return res.status(200).json({
       success: true,
       count: 0,
       data: [],
       message: "No movies found",
+      page: page,
+      limit: limit,
+      total: totalMoviesCount,
+      totalPages: Math.ceil(totalMoviesCount / limit),
     });
   }
 
@@ -31,6 +50,10 @@ export async function getAllMovies(req: Request, res: Response) {
     success: true,
     count: movies.length,
     data: movies,
+    page: page,
+    limit: limit,
+    total: totalMoviesCount,
+    totalPages: Math.ceil(totalMoviesCount / limit),
   });
 }
 
@@ -138,7 +161,7 @@ export async function getMovieByRating(req: Request, res: Response) {
 
 // DELETE /api/movies/:id - remove a movie and confirm the deletion.
 export async function deleteMovie(req: Request, res: Response) {
-    // 1. Convert the route parameter to a numeric ID.
+  // 1. Convert the route parameter to a numeric ID.
   const movieId = Number(req.params.id);
 
   // 2. Reject missing or non-integer ID values.
@@ -146,7 +169,7 @@ export async function deleteMovie(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
 
-  // 3.Call Method to Delete 
+  // 3.Call Method to Delete
   await deleteMovieInDatabase(movieId);
 
   return res.status(200).json({
@@ -154,7 +177,6 @@ export async function deleteMovie(req: Request, res: Response) {
     message: "Movie deleted successfully",
   });
 }
-
 
 // POST /api/movies - generate an ID and add a new movie.
 export async function createMovie(req: Request, res: Response) {
@@ -285,7 +307,6 @@ export async function patchMovie(req: Request, res: Response) {
     typeof req.body.language === "string"
       ? req.body.language.trim()
       : undefined;
-  
 
   // 4. Apply the supplied changes to the movie in the database.
   const patchedMovie = await patchMovieInDatabase(
@@ -299,7 +320,6 @@ export async function patchMovie(req: Request, res: Response) {
     genre,
     director,
   );
-
 
   // 5. Return the updated movie.
   return res.status(200).json({
