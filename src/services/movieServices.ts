@@ -500,17 +500,62 @@ export async function patchMovieInDatabase(
       values.push(country);
     }
 
-    if (fields.length === 0) {
+    if (director !== undefined) {
+      const directorResult = await client.query(
+        `SELECT id
+         FROM directors
+         WHERE LOWER(CONCAT(first_name, ' ', last_name)) = LOWER($1)`,
+        [director],
+      );
+
+      if (directorResult.rows.length === 0) {
+        throw new AppError("Invalid director. Director not found.", 400);
+      }
+
+      fields.push("director_id");
+      values.push(directorResult.rows[0].id);
+    }
+
+    if (fields.length === 0 && genre === undefined) {
       throw new AppError("No fields provided for update.", 400);
     }
 
     // dynamically build sql + Execute
+    if (fields.length > 0) {
     const assignments = fields
       .map((field, index) => `${field} = $${index + 1}`)
       .join(", ");
     const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
 
-    await client.query(updateQuery, [...values, movieId]);
+      await client.query(updateQuery, [...values, movieId]);
+    }
+
+    if (genre !== undefined) {
+      const genreResult = await client.query(
+        `SELECT id
+         FROM genres
+         WHERE name ILIKE $1`,
+        [genre],
+      );
+
+      if (genreResult.rows.length === 0) {
+        throw new AppError("Invalid genre. Genre not found.", 400);
+      }
+
+      const genreId = genreResult.rows[0].id;
+
+      await client.query(
+        `DELETE FROM movie_genres
+         WHERE movie_id = $1`,
+        [movieId],
+      );
+
+      await client.query(
+        `INSERT INTO movie_genres (movie_id, genre_id)
+         VALUES ($1, $2)`,
+        [movieId, genreId],
+      );
+    }
 
     // 8. Retrieve the patch movie with fetchMovieById.
     const recentlyPatchecUpdatedMovie = await fetchMovieById(movieId, client);
