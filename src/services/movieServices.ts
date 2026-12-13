@@ -437,12 +437,6 @@ export async function updateMovieInDatabase(
   } finally {
     client.release();
   }
-
-  // TODO: 6. Resolve the genre name to a genre ID.
-
-  // TODO: 8. Retrieve the updated movie with fetchMovieById.
-  // TODO: 9. Commit the transaction and return the updated movie.
-  // TODO:
 }
 
 export async function patchMovieInDatabase(
@@ -468,7 +462,8 @@ export async function patchMovieInDatabase(
     if (!existingMovie) {
       throw new AppError("Invalid movie. Movie not found.", 404);
     }
-    //
+
+    // 3. Dynamically build the UPDATE query based on the provided fields.
     const fields = [];
     const values = [];
     if (title !== undefined) {
@@ -520,7 +515,7 @@ export async function patchMovieInDatabase(
       throw new AppError("No fields provided for update.", 400);
     }
 
-    // dynamically build sql + Execute
+    // 4. Dynamically build and execute the UPDATE query.
     if (fields.length > 0) {
       const assignments = fields
         .map((field, index) => `${field} = $${index + 1}`)
@@ -529,7 +524,7 @@ export async function patchMovieInDatabase(
 
       await client.query(updateQuery, [...values, movieId]);
     }
-
+    // 5. Replace the movie's genre relationship in movie_genres BY 1st DELETE then INSERT
     if (genre !== undefined) {
       const genreResult = await client.query(
         `SELECT id
@@ -557,19 +552,20 @@ export async function patchMovieInDatabase(
       );
     }
 
-    // 8. Retrieve the patch movie with fetchMovieById.
+    // 6. Retrieve the patched movie with fetchMovieById.
     const recentlyPatchecUpdatedMovie = await fetchMovieById(movieId, client);
     if (!recentlyPatchecUpdatedMovie) {
       throw new AppError("Movie not found after update.", 404);
     }
-    //  Commit the transaction and return the patched movie.
+    // 7. Commit the transaction and return the patched movie.
     await client.query("COMMIT");
     return recentlyPatchecUpdatedMovie;
   } catch (error) {
-    //. Roll back the transaction and release the client on failure or completion.
+    // 8. Roll back the transaction and release the client on failure or completion.
     await client.query("ROLLBACK");
     throw error;
   } finally {
+    // 9. Release the database client.
     client.release();
   }
 }

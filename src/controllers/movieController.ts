@@ -292,7 +292,7 @@ export async function updateMovie(req: Request, res: Response) {
   // 7. Return the replaced movie.
   return res.status(200).json({
     success: true,
-    message: "Movie updated successfully",
+    message: "Movie record updated successfully",
     data: updatedMovie,
   });
 }
@@ -306,7 +306,7 @@ export async function patchMovie(req: Request, res: Response) {
   if (!Number.isInteger(movieId) || movieId < 1) {
     throw new AppError("Please provide a valid positive integer ID", 400);
   }
-
+  // 3. Read the fields supplied in the request body.
   const title =
     typeof req.body.title === "string" ? req.body.title.trim() : undefined;
 
@@ -332,6 +332,7 @@ export async function patchMovie(req: Request, res: Response) {
       : undefined;
   
 
+  // 4. Apply the supplied changes to the movie in the database.
   const patchedMovie = await patchMovieInDatabase(
     movieId,
     title,
@@ -343,45 +344,12 @@ export async function patchMovie(req: Request, res: Response) {
     genre,
     director,
   );
-  // 3. Find the movie's index in the collection.
-  // const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-  // 4. Return a 404 error when the movie does not exist.
-  // if (movieIndex === -1) {
-  //   throw new AppError("Movie not found", 404);
-  // }
 
-  // 5. Read the fields supplied in the validated request body.
-  // const {
-  //   title,
-  //   genre,
-  //   year,
-  //   rating,
-  //   director,
-  //   durationMinutes,
-  //   language,
-  //   country,
-  // } = req.body ?? {};
 
-  // 6. Merge supplied updates into the existing movie.
-  // const updatedMovie = {
-  //   ...movies[movieIndex],
-  //   ...(title !== undefined && { title: title.trim() }),
-  //   ...(genre !== undefined && { genre: genre.trim() }),
-  //   ...(year !== undefined && { year }),
-  //   ...(rating !== undefined && { rating }),
-  //   ...(director !== undefined && { director: director.trim() }),
-  //   ...(durationMinutes !== undefined && { durationMinutes }),
-  //   ...(language !== undefined && { language: language.trim() }),
-  //   ...(country !== undefined && { country: country.trim() }),
-  // };
-
-  // 7. Store the merged movie in the collection.
-  //movies[movieIndex] = updatedMovie;
-
-  // 8. Return the updated movie.
+  // 5. Return the updated movie.
   return res.status(200).json({
     success: true,
-    message: "Movie updated successfully",
+    message: "Movie record updated successfully.",
     data: patchedMovie,
   });
 }
