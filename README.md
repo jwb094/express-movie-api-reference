@@ -324,7 +324,7 @@ Movie endpoints use the `/api/movies` prefix. Requests with a JSON body should s
 ### GET /api/movies workflow
 
 ```text
-Client request: GET /api/movies?year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc
+Client request: GET /api/movies?title=dark%20knight&year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc
         |
         v
 +-----------------------------------------------+
@@ -364,11 +364,12 @@ The collection endpoint accepts these query parameters:
 | `limit` | `10` | Positive integer. Maximum number of movies in the page. |
 | `year` | none | Positive integer matched exactly against `release_year`. |
 | `genre` | none | Non-empty string matched case-insensitively against genre names. |
+| `title` | none | Non-empty string matched case-insensitively against any part of the movie title. |
 | `minRating` | none | Number from `0` to `10`; matches movies whose rating is at least this value. |
 | `sortBy` | `id` | One of `title`, `release_year`, `rating`, or `id`. |
 | `order` | `asc` | One of `asc` or `desc`, case-insensitive. |
 
-Filters are combined with SQL `AND` logic. `total` and `totalPages` describe the filtered result set, not only the current page.
+Filters are combined with SQL `AND` logic. `title` performs a partial match, so `title=dark%20knight` matches titles containing “dark knight”, regardless of case. `total` and `totalPages` describe the filtered result set, not only the current page.
 
 List movies:
 
@@ -379,10 +380,16 @@ curl http://localhost:3000/api/movies
 Filter, sort, and paginate the collection:
 
 ```bash
-curl "http://localhost:3000/api/movies?year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc"
+curl "http://localhost:3000/api/movies?title=dark%20knight&year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc"
 ```
 
-Use the dedicated search routes for a single filter:
+Search by title alone:
+
+```bash
+curl "http://localhost:3000/api/movies?title=dark%20knight"
+```
+
+Use the dedicated search routes for year, genre, or minimum rating:
 
 ```bash
 curl http://localhost:3000/api/movies/year/2010
@@ -456,7 +463,7 @@ Common status codes:
 
 Create validation requires a non-empty `title` and `genre`, and a positive integer `year`. When optional values are provided, `rating` must be a number between 0 and 10, `director`, `language`, and `country` must be non-empty strings, and `durationMinutes` must be a positive integer. PUT validation requires `title`, `genre`, `year`, and `rating`; omitted optional metadata fields are stored as `null`. PATCH requires at least one recognized field and validates each supplied field. Movie IDs are assigned by PostgreSQL.
 
-Collection pagination requires positive integer `page` and `limit` values. Sorting is limited to `title`, `release_year`, `rating`, and `id`; sorting direction must be `asc` or `desc`. Collection filters require a positive integer `year`, a non-empty string `genre`, or a minimum rating between `0` and `10`. Year searches reject invalid years with `400`. Genre matching is case-insensitive and requires a matching genre name. The rating endpoint accepts a number from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. A collection with no matches returns `200` OK with an empty data array.
+Collection pagination requires positive integer `page` and `limit` values. Sorting is limited to `title`, `release_year`, `rating`, and `id`; sorting direction must be `asc` or `desc`. Collection filters accept a positive integer `year`, a non-empty `genre`, a non-empty `title`, or a minimum rating between `0` and `10`. Title filtering is a case-insensitive partial match. Year searches reject invalid years with `400`. Genre matching is case-insensitive and requires a matching genre name. The rating endpoint accepts a number from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. A collection with no matches returns `200` OK with an empty data array.
 
 Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DATABASE_URL` values, and a failed startup database connection, all terminate the process with exit code `1` before the server listens (see [PostgreSQL setup](#troubleshooting)).
 
