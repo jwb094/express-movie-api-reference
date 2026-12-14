@@ -14,7 +14,7 @@ function buildMovieFilters(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
-  title: string | undefined,
+  search: string | undefined,
 ): { sql: string; values: unknown[] } {
   // Build conditions and values here.
   const conditions: string[] = [];
@@ -42,15 +42,19 @@ function buildMovieFilters(
     values.push(minRating);
   }
 
-  if (title !== undefined) {
-    conditions.push(`m.title ILIKE $${values.length + 1}`);
-    values.push(`%${title}%`);
+  if (search !== undefined) {
+    conditions.push(`(
+    m.title ILIKE $${values.length + 1}
+    OR CONCAT(d.first_name, ' ', d.last_name) ILIKE $${values.length + 1}
+  )`);
+
+    values.push(`%${search}%`);
   }
 
   const whereClause =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    console.log(whereClause);
+  console.log(whereClause);
   return {
     sql: whereClause,
     values: values,
@@ -184,12 +188,12 @@ export async function fetchAllMovies(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
-  title: string | undefined,
+  search: string | undefined,
 ) {
   // Calculate the number of rows to skip for the requested page.
   const offset = (pageNo - 1) * limit;
 
-  const whereClause = buildMovieFilters(year, genre, minRating,title);
+  const whereClause = buildMovieFilters(year, genre, minRating, search);
   const result = await pool.query(
     `
     SELECT
@@ -235,13 +239,14 @@ export async function fetchTotalMovies(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
-  title: string | undefined,
+  search: string | undefined,
 ): Promise<number> {
-  const whereClause = buildMovieFilters(year, genre, minRating,title);
+  const whereClause = buildMovieFilters(year, genre, minRating, search);
   const result = await pool.query(
     `
     SELECT COUNT(*) 
     FROM movies m
+    LEFT JOIN directors d ON m.director_id = d.id
     ${whereClause.sql};
     `,
     whereClause.values,

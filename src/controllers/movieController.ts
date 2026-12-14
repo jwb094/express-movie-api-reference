@@ -58,6 +58,9 @@ export async function createMovie(req: Request, res: Response) {
 
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
+  console.log(req.query.title);
+  console.log(typeof req.query.title);
+  console.log(Array.isArray(req.query.title));
   // 1. Extract pagination parameters &  sorting query parameters.
   let page: number = Number(req.query.page ?? 1);
   let limit: number = Number(req.query.limit ?? 10);
@@ -74,7 +77,7 @@ export async function getAllMovies(req: Request, res: Response) {
   const minRating =
     req.query.minRating !== undefined ? Number(req.query.minRating) : undefined;
 
-  const title =
+  const search =
     typeof req.query.title === "string" ? req.query.title.trim() : undefined;
 
   // 3. Define the allowed sorting fields and directions.
@@ -112,7 +115,7 @@ export async function getAllMovies(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer for page", 400);
   }
 
-  if (!Number.isInteger(limit) || limit < 1) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new AppError(
       "Please provide a valid positive integer for limit",
       400,
@@ -135,9 +138,9 @@ export async function getAllMovies(req: Request, res: Response) {
     throw new AppError("Title must be a valid string", 400);
   }
 
-  if (req.query.title !== undefined && !title) {
-  throw new AppError("Please provide a valid movie title", 400);
-}
+  if (req.query.title !== undefined && !search) {
+    throw new AppError("Please provide a valid movie title", 400);
+  }
 
   if (
     minRating !== undefined &&
@@ -155,13 +158,13 @@ export async function getAllMovies(req: Request, res: Response) {
     year,
     genre,
     minRating,
-    title,
+    search,
   );
   const totalMoviesCount = await fetchTotalMovies(
     year,
     genre,
     minRating,
-    title,
+    search,
   );
 
   // 8. Check whether the result collection is empty.
@@ -417,4 +420,3 @@ export async function deleteMovie(req: Request, res: Response) {
     message: "Movie deleted successfully",
   });
 }
-
