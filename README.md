@@ -10,7 +10,8 @@ A small Express and TypeScript REST API for learning how an API is organized. It
 - Mounting routes under a shared API prefix.
 - Separating route handlers, controllers, and validation middleware.
 - Returning JSON responses with appropriate HTTP status codes.
-- Using array methods to find, filter, add, update, and remove records.
+- Using parameterized SQL queries and transactions to read and update PostgreSQL records.
+- Combining collection filters, sorting, and pagination in one query.
 - The difference between `PUT` and `PATCH` updates.
 - Centralized handling of unexpected server errors.
 
@@ -248,8 +249,7 @@ How a process goes from environment configuration to a listening HTTP server:
 |                                                               |
 |    Requests: express.json() -> requestLogger ->               |
 |    /api/movies router -> validators -> controllers ->         |
-|    in-memory movie array (src/data/movie.ts)                  |
-|    (pool is exported for future SQL; not queried per request) |
+|    movie services -> PostgreSQL                               |
 |                                                               |
 |    Unmatched route / thrown AppError -> errorHandler (last)   |
 +---------------------------------------------------------------+
@@ -266,26 +266,26 @@ Requests pass through the middleware and routes in this order, as configured in 
 
 1. `express.json()` parses incoming JSON request bodies.
 2. [`requestLogger`](./src/middleware/requestLogger.ts) logs the HTTP method and URL, then calls `next()`.
-3. The movie router handles requests under `/api/movies`. For `POST`, `PUT`, and `PATCH`, the corresponding validator checks the body before the controller runs: [`validateCreateMovie`](./src/middleware/validateCreateMovie.ts), [`validateUpdateMovie`](./src/middleware/validateUpdateMovie.ts), or [`validatePatchMovie`](./src/middleware/validatePatchMovie.ts).
+3. The movie router handles requests under `/api/movies`. For `POST`, `PUT`, and `PATCH`, the corresponding validator checks the body before the controller runs: [`validateCreateMovie`](./src/middleware/validateCreateMovie.ts), [`validateUpdateMovie`](./src/middleware/validateUpdateMovie.ts), or [`validatePatchMovie`](./src/middleware/validatePatchMovie.ts). Controllers call the movie service layer, which executes parameterized SQL against PostgreSQL.
 4. Requests that reach the end of the routes pass to [`errorHandler`](./src/middleware/errorHandler.ts). It handles `AppError` instances and malformed JSON with structured JSON responses, and logs and converts unexpected errors to status `500`.
 
 There is no active health-check or test-error route in `server.ts`. A request that does not match the movie router is converted into an `AppError` with status `404` and reaches the centralized handler.
 
 ## Movie data
 
-Each record contains these fields:
+Movie responses are rows returned by the PostgreSQL service queries:
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `id` | number | Unique ID assigned when a movie is created. |
 | `title` | string | Movie title. |
-| `genre` | string | Movie genre. |
-| `year` | number | Release year. |
-| `rating` | number | Rating from 0 to 10. |
-| `director` | string | Director name. |
-| `durationMinutes` | number | Runtime in minutes. |
-| `language` | string | Primary language. |
-| `country` | string | Country associated with the production. |
+| `release_year` | number | Release year. |
+| `rating` | number or `null` | Rating from 0 to 10. |
+| `duration_minutes` | number or `null` | Runtime in minutes. |
+| `director` | string or `null` | Director name, when assigned. |
+| `genres` | string array | Associated genre names. |
+| `language` | string or `null` | Primary language. |
+| `country` | string or `null` | Country associated with the production. |
 
 The data is stored in PostgreSQL. `src/services/movieServices.ts` runs SQL queries against the pool, and the controllers in [`src/controllers/movieController.ts`](./src/controllers/movieController.ts) call those services. `src/data/movie.ts` holds 25 legacy sample records and is no longer the source of truth.
 
@@ -295,11 +295,11 @@ Example record:
 {
   "id": 1,
   "title": "Inception",
-  "genre": "Sci-Fi",
-  "year": 2010,
+  "release_year": 2010,
   "rating": 8.8,
+  "duration_minutes": 148,
   "director": "Christopher Nolan",
-  "durationMinutes": 148,
+  "genres": ["Sci-Fi"],
   "language": "English",
   "country": "United States"
 }
@@ -311,20 +311,20 @@ Movie endpoints use the `/api/movies` prefix. Requests with a JSON body should s
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/movies` | Return all movies and their count. |
+| `GET` | `/api/movies` | Return a filtered, sorted, paginated page of movies. |
 | `GET` | `/api/movies/:id` | Return one movie by ID. |
 | `GET` | `/api/movies/year/:year` | Return movies released in the specified year. |
-| `GET` | `/api/movies/genre/:genre` | Return movies whose genre contains the search text, case-insensitively. |
-| `GET` | `/api/movies/ratings/:rating` | Return movies with a rating greater than or equal to the supplied integer value. |
+| `GET` | `/api/movies/genre/:genre` | Return movies with a matching genre name, case-insensitively. |
+| `GET` | `/api/movies/ratings/:rating` | Return movies with a rating greater than or equal to the supplied value from 0 to 10. |
 | `POST` | `/api/movies` | Create a movie. |
-| `PUT` | `/api/movies/:id` | Replace a movie. Supply all movie fields. |
+| `PUT` | `/api/movies/:id` | Replace a movie. Requires `title`, `genre`, `year`, and `rating`; omitted optional metadata fields are set to `null`. |
 | `PATCH` | `/api/movies/:id` | Update only supplied fields. |
 | `DELETE` | `/api/movies/:id` | Delete a movie by ID. |
 
 ### GET /api/movies workflow
 
 ```text
-Client request: GET /api/movies
+Client request: GET /api/movies?year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc
         |
         v
 +-----------------------------------------------+
@@ -344,11 +344,10 @@ Client request: GET /api/movies
                          v
 +-----------------------------------------------+
 | getAllMovies controller                       |
-|  1. const movies = await fetchAllMovies()     |
-|     (reads from PostgreSQL via service)       |
-|  2. if (movies.length === 0)                  |
-|       -> 204 No Content                       |
-|  3. else -> 200 OK { success, count, data }  |
+|  1. parse and validate query parameters      |
+|  2. apply filter, sorting, and pagination    |
+|  3. fetch movies and count matching rows      |
+|  4. return 200 OK with page metadata          |
 +------------------------+----------------------+
                          |
                          v
@@ -357,6 +356,19 @@ Client request: GET /api/movies
 +-----------------------------------------------+
 ```
 
+The collection endpoint accepts these query parameters:
+
+| Parameter | Default | Validation and behavior |
+| --- | --- | --- |
+| `page` | `1` | Positive integer. Rows are skipped using `(page - 1) * limit`. |
+| `limit` | `10` | Positive integer. Maximum number of movies in the page. |
+| `year` | none | Positive integer matched exactly against `release_year`. |
+| `genre` | none | Non-empty string matched case-insensitively against genre names. |
+| `minRating` | none | Number from `0` to `10`; matches movies whose rating is at least this value. |
+| `sortBy` | `id` | One of `title`, `release_year`, `rating`, or `id`. |
+| `order` | `asc` | One of `asc` or `desc`, case-insensitive. |
+
+Filters are combined with SQL `AND` logic. `total` and `totalPages` describe the filtered result set, not only the current page.
 
 List movies:
 
@@ -364,7 +376,13 @@ List movies:
 curl http://localhost:3000/api/movies
 ```
 
-Filter by year, genre substring, or minimum rating:
+Filter, sort, and paginate the collection:
+
+```bash
+curl "http://localhost:3000/api/movies?year=2010&genre=Sci-Fi&minRating=8&page=1&limit=10&sortBy=rating&order=desc"
+```
+
+Use the dedicated search routes for a single filter:
 
 ```bash
 curl http://localhost:3000/api/movies/year/2010
@@ -372,9 +390,9 @@ curl http://localhost:3000/api/movies/genre/Sci-Fi
 curl http://localhost:3000/api/movies/ratings/8
 ```
 
-The genre search matches a case-insensitive substring, so `fi` also matches `Sci-Fi`. The rating path value must be an integer from 0 to 10.
+The genre search compares the complete genre name case-insensitively. The rating path value may be any number from 0 to 10.
 
-Create a movie. `title`, `genre`, and `year` are required. Optional values default to `rating: 0`, `durationMinutes: 0`, and `"Unknown"` for `director`, `language`, and `country`.
+Create a movie. `title`, `genre`, and `year` are required. Optional `rating`, `durationMinutes`, `director`, `language`, and `country` values are stored as `null` when omitted. The genre must already exist in the database; a supplied director must match a director record.
 
 ```bash
 curl -X POST http://localhost:3000/api/movies \
@@ -399,7 +417,7 @@ curl -X PATCH http://localhost:3000/api/movies/1 \
   -d '{"rating": 9.1, "language": "English"}'
 ```
 
-Update with `PUT`. The validator requires `title`, `genre`, `year`, and `rating`. Because the current controller replaces every field, provide `director`, `durationMinutes`, `language`, and `country` as well:
+Update with `PUT`. The validator requires `title`, `genre`, `year`, and `rating`. Optional `director`, `durationMinutes`, `language`, and `country` values are set to `null` when omitted:
 
 ```bash
 curl -X PUT http://localhost:3000/api/movies/1 \
@@ -424,27 +442,25 @@ curl -X DELETE http://localhost:3000/api/movies/1
 
 ## Responses and validation
 
-Responses use JSON. Successful collection and search responses include `success`, `count`, and `data`. Single movie reads include `success` and `data`. Create, update, and delete responses include `success` and a message; create returns the new record as `newMovie`, while updates return it as `data`.
+Responses use JSON. Successful collection and search responses include `success`, `count`, and `data`. Collection responses also include `page`, `limit`, `total`, and `totalPages`. Single movie reads include `success` and `data`. Create, update, and delete responses include `success` and a message; create and update return the movie in `data`. An empty collection response uses status `200 OK` with `count: 0`, an empty `data` array, and a descriptive `message`.
 
 Application and route errors include `success: false`, `status`, and a descriptive `message`. Malformed JSON returns the same shape with status `400`. Unexpected errors return `success: false` and `status: 500`; in `development`, `message` contains the underlying error message, while other environments return `message: "Internal Server Error"`.
 
 Common status codes:
 
-- `200 OK` — a read, update, or delete succeeded when movies exist.
+- `200 OK` — a read, update, or delete succeeded. It is also used for an empty filtered movie collection.
 - `201 Created` — a movie was created.
-- `204 No Content` — the movie collection is empty (GET /api/movies with no movies).
-- `400 Bad Request` — create/update data, movie IDs, year searches, or rating searches are invalid.
+- `400 Bad Request` — create/update data, movie IDs, collection query parameters, year searches, or rating searches are invalid.
 - `404 Not Found` — a movie or search result was not found, or no route matched.
 - `500 Internal Server Error` — an unexpected error reached the centralized handler.
 
-Create validation requires a non-empty `title` and `genre`, and a positive integer `year`. When optional values are provided, `rating` must be a number between 0 and 10, `director`, `language`, and `country` must be non-empty strings, and `durationMinutes` must be a positive integer. PUT validation requires `title`, `genre`, `year`, and `rating`; its controller also expects the optional metadata fields to be present. PATCH requires at least one recognized field and validates each supplied field. Movie IDs are assigned as one greater than the highest current ID.
+Create validation requires a non-empty `title` and `genre`, and a positive integer `year`. When optional values are provided, `rating` must be a number between 0 and 10, `director`, `language`, and `country` must be non-empty strings, and `durationMinutes` must be a positive integer. PUT validation requires `title`, `genre`, `year`, and `rating`; omitted optional metadata fields are stored as `null`. PATCH requires at least one recognized field and validates each supplied field. Movie IDs are assigned by PostgreSQL.
 
-Year searches reject invalid years with `400`. Genre matching is case-insensitive substring matching. The rating endpoint requires an integer from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. An empty movie collection returns `204` No Content, rather than a `data` array.
+Collection pagination requires positive integer `page` and `limit` values. Sorting is limited to `title`, `release_year`, `rating`, and `id`; sorting direction must be `asc` or `desc`. Collection filters require a positive integer `year`, a non-empty string `genre`, or a minimum rating between `0` and `10`. Year searches reject invalid years with `400`. Genre matching is case-insensitive and requires a matching genre name. The rating endpoint accepts a number from `0` to `10` and uses it as a minimum rating. Movie IDs are validated as positive integers. A collection with no matches returns `200` OK with an empty data array.
 
 Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DATABASE_URL` values, and a failed startup database connection, all terminate the process with exit code `1` before the server listens (see [PostgreSQL setup](#troubleshooting)).
 
 ## Ideas for extending the project
 
 - Add automated tests for success, validation, and not-found cases.
-- Add pagination and sorting to the collection endpoint.
 - Enable the commented-out health-check endpoint in [`src/server.ts`](./src/server.ts) (optionally reporting database status), and close the pool gracefully on shutdown.
