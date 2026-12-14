@@ -14,6 +14,7 @@ function buildMovieFilters(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
+  title: string | undefined,
 ): { sql: string; values: unknown[] } {
   // Build conditions and values here.
   const conditions: string[] = [];
@@ -40,9 +41,16 @@ function buildMovieFilters(
     conditions.push(`m.rating >= $${values.length + 1}`);
     values.push(minRating);
   }
+
+  if (title !== undefined) {
+    conditions.push(`m.title ILIKE $${values.length + 1}`);
+    values.push(`%${title}%`);
+  }
+
   const whereClause =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
+    console.log(whereClause);
   return {
     sql: whereClause,
     values: values,
@@ -67,11 +75,12 @@ export async function fetchAllMovies(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
+  title: string | undefined,
 ) {
   // Calculate the number of rows to skip for the requested page.
   const offset = (pageNo - 1) * limit;
 
-  const whereClause = buildMovieFilters(year, genre, minRating);
+  const whereClause = buildMovieFilters(year, genre, minRating,title);
   const result = await pool.query(
     `
     SELECT
@@ -117,8 +126,9 @@ export async function fetchTotalMovies(
   year: number | undefined,
   genre: string | undefined,
   minRating: number | undefined,
+  title: string | undefined,
 ): Promise<number> {
-  const whereClause = buildMovieFilters(year, genre, minRating);
+  const whereClause = buildMovieFilters(year, genre, minRating,title);
   const result = await pool.query(
     `
     SELECT COUNT(*) 

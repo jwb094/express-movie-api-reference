@@ -24,18 +24,18 @@ export async function getAllMovies(req: Request, res: Response) {
   const year =
     req.query.year !== undefined ? Number(req.query.year) : undefined;
 
-
   const genre =
     typeof req.query.genre === "string" ? req.query.genre.trim() : undefined;
 
   const minRating =
     req.query.minRating !== undefined ? Number(req.query.minRating) : undefined;
 
+  const title =
+    typeof req.query.title === "string" ? req.query.title.trim() : undefined;
+
   // 3. Define the allowed sorting fields and directions.
   const allowedSortFields = ["title", "release_year", "rating", "id"];
   const allowedSortOrders = ["asc", "desc"];
-
-
 
   // 4. Apply defaults and normalise sorting direction.
   const sortBy = typeof sortByQuery === "string" ? sortByQuery : "id";
@@ -53,7 +53,6 @@ export async function getAllMovies(req: Request, res: Response) {
     );
   }
 
-
   if (
     orderByQuery !== undefined &&
     (typeof orderByQuery !== "string" || !allowedSortOrders.includes(orderBy))
@@ -69,7 +68,6 @@ export async function getAllMovies(req: Request, res: Response) {
     throw new AppError("Please provide a valid positive integer for page", 400);
   }
 
-
   if (!Number.isInteger(limit) || limit < 1) {
     throw new AppError(
       "Please provide a valid positive integer for limit",
@@ -77,21 +75,25 @@ export async function getAllMovies(req: Request, res: Response) {
     );
   }
 
-
   if (year !== undefined && (!Number.isInteger(year) || year < 1)) {
     throw new AppError("Please provide a valid positive integer for year", 400);
   }
-
 
   if (req.query.genre !== undefined && (!genre || !genre.length)) {
     throw new AppError("Please provide a valid genre", 400);
   }
 
- 
   if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
     throw new AppError("Genre must be a valid string", 400);
   }
 
+  if (req.query.title !== undefined && typeof req.query.title !== "string") {
+    throw new AppError("Title must be a valid string", 400);
+  }
+
+  if (req.query.title !== undefined && !title) {
+  throw new AppError("Please provide a valid movie title", 400);
+}
 
   if (
     minRating !== undefined &&
@@ -109,11 +111,13 @@ export async function getAllMovies(req: Request, res: Response) {
     year,
     genre,
     minRating,
+    title,
   );
   const totalMoviesCount = await fetchTotalMovies(
     year,
     genre,
     minRating,
+    title,
   );
 
   // 8. Check whether the result collection is empty.
