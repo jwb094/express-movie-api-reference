@@ -58,6 +58,115 @@ function buildMovieFilters(
 }
 
 /**
+ * Create a new movie in PostgreSQL within a transaction.
+ *
+ * @param {string} title - Movie title.
+ * @param {number} release_year - Release year.
+ * @param {number|null} duration_minutes - Runtime in minutes.
+ * @param {number|null} rating - Movie rating.
+ * @param {string|null} language - Primary language.
+ * @param {string|null} country - Country of production.
+ * @param {string} genre - Genre name.
+ * @param {string} [director] - Director full name.
+ * @return {Promise<any>} The newly created movie row.
+ */
+export async function createMovieInDatabase(
+  title: string,
+  release_year: number,
+  duration_minutes: number | null,
+  rating: number | null,
+  language: string | null,
+  country: string | null,
+  genre: string,
+  director?: string,
+) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 1. Find the director ID if a director was supplied.
+    let directorId: string | null = null;
+
+    if (director) {
+      const directorResult = await client.query(
+        `SELECT id
+         FROM directors
+         WHERE LOWER(CONCAT(first_name, ' ', last_name)) = LOWER($1)`,
+        [director],
+      );
+
+      if (directorResult.rows.length === 0) {
+        throw new AppError("Invalid director. Director not found.", 400);
+      } else {
+        directorId = directorResult.rows[0].id;
+      }
+    }
+
+    // 2. Insert the movie and retrieve its generated ID.
+    const result = await client.query(
+      `INSERT INTO movies (
+        title,
+        release_year,
+        rating,
+        duration_minutes,
+        language,
+        country,
+        director_id
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id;`,
+      [
+        title,
+        release_year,
+        rating,
+        duration_minutes,
+        language,
+        country,
+        directorId,
+      ],
+    );
+
+    const movieId = result.rows[0].id;
+
+    // 3. Find the genre ID using its name.
+    const genreResult = await client.query(
+      `SELECT id
+       FROM genres
+       WHERE name ILIKE $1`,
+      [genre],
+    );
+
+    let genreId: string;
+
+    if (genreResult.rows.length === 0) {
+      throw new AppError("Invalid genre. Genre not found.", 400);
+    } else {
+      genreId = genreResult.rows[0].id;
+    }
+
+    // 4. Insert the movie/genre relationship.
+    await client.query(
+      `INSERT INTO movie_genres (movie_id, genre_id)
+       VALUES ($1, $2)`,
+      [movieId, genreId],
+    );
+
+    // 5. Retrieve the newly created movie.
+    const newlyCreatedMovie = await fetchMovieById(movieId, client);
+    // 6. Complete the transaction.
+    await client.query("COMMIT");
+
+    return newlyCreatedMovie;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Retrieve a sorted page of movies from PostgreSQL.
  *
  * @param {number} pageNo - One-based page number to retrieve.
@@ -304,115 +413,6 @@ export async function fetchMovieByRating(rating: number) {
   );
 
   return result.rows;
-}
-
-/**
- * Create a new movie in PostgreSQL within a transaction.
- *
- * @param {string} title - Movie title.
- * @param {number} release_year - Release year.
- * @param {number|null} duration_minutes - Runtime in minutes.
- * @param {number|null} rating - Movie rating.
- * @param {string|null} language - Primary language.
- * @param {string|null} country - Country of production.
- * @param {string} genre - Genre name.
- * @param {string} [director] - Director full name.
- * @return {Promise<any>} The newly created movie row.
- */
-export async function createMovieInDatabase(
-  title: string,
-  release_year: number,
-  duration_minutes: number | null,
-  rating: number | null,
-  language: string | null,
-  country: string | null,
-  genre: string,
-  director?: string,
-) {
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    // 1. Find the director ID if a director was supplied.
-    let directorId: string | null = null;
-
-    if (director) {
-      const directorResult = await client.query(
-        `SELECT id
-         FROM directors
-         WHERE LOWER(CONCAT(first_name, ' ', last_name)) = LOWER($1)`,
-        [director],
-      );
-
-      if (directorResult.rows.length === 0) {
-        throw new AppError("Invalid director. Director not found.", 400);
-      } else {
-        directorId = directorResult.rows[0].id;
-      }
-    }
-
-    // 2. Insert the movie and retrieve its generated ID.
-    const result = await client.query(
-      `INSERT INTO movies (
-        title,
-        release_year,
-        rating,
-        duration_minutes,
-        language,
-        country,
-        director_id
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id;`,
-      [
-        title,
-        release_year,
-        rating,
-        duration_minutes,
-        language,
-        country,
-        directorId,
-      ],
-    );
-
-    const movieId = result.rows[0].id;
-
-    // 3. Find the genre ID using its name.
-    const genreResult = await client.query(
-      `SELECT id
-       FROM genres
-       WHERE name ILIKE $1`,
-      [genre],
-    );
-
-    let genreId: string;
-
-    if (genreResult.rows.length === 0) {
-      throw new AppError("Invalid genre. Genre not found.", 400);
-    } else {
-      genreId = genreResult.rows[0].id;
-    }
-
-    // 4. Insert the movie/genre relationship.
-    await client.query(
-      `INSERT INTO movie_genres (movie_id, genre_id)
-       VALUES ($1, $2)`,
-      [movieId, genreId],
-    );
-
-    // 5. Retrieve the newly created movie.
-    const newlyCreatedMovie = await fetchMovieById(movieId, client);
-    // 6. Complete the transaction.
-    await client.query("COMMIT");
-
-    return newlyCreatedMovie;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 /**
