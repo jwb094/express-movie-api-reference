@@ -58,12 +58,10 @@ export async function createMovie(req: Request, res: Response) {
 
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
-  console.log(req.query.title);
-  console.log(typeof req.query.title);
-  console.log(Array.isArray(req.query.title));
+
   // 1. Extract pagination parameters &  sorting query parameters.
-  let page: number = Number(req.query.page ?? 1);
-  let limit: number = Number(req.query.limit ?? 10);
+  const page: number = Number(req.query.page ?? 1);
+  const limit: number = Number(req.query.limit ?? 10);
   const sortByQuery = req.query.sortBy;
   const orderByQuery = req.query.order;
 
@@ -81,7 +79,7 @@ export async function getAllMovies(req: Request, res: Response) {
     typeof req.query.title === "string" ? req.query.title.trim() : undefined;
 
   // 3. Define the allowed sorting fields and directions.
-  const allowedSortFields = ["title", "release_year", "rating", "id"];
+  const allowedSortFields = ["title", "release_year", "rating", "id","duration_minutes","language","country"];
   const allowedSortOrders = ["asc", "desc"];
 
   // 4. Apply defaults and normalise sorting direction.
@@ -117,7 +115,7 @@ export async function getAllMovies(req: Request, res: Response) {
 
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new AppError(
-      "Please provide a valid positive integer for limit",
+      "Please provide a valid limit between 1 and 100",
       400,
     );
   }
@@ -166,7 +164,7 @@ export async function getAllMovies(req: Request, res: Response) {
     minRating,
     search,
   );
-
+const totalPages = Math.ceil(totalMoviesCount / limit);
   // 8. Check whether the result collection is empty.
   if (movies.length === 0) {
     return res.status(200).json({
@@ -178,6 +176,8 @@ export async function getAllMovies(req: Request, res: Response) {
       limit: limit,
       total: totalMoviesCount,
       totalPages: Math.ceil(totalMoviesCount / limit),
+         hasNextPage: page < totalPages,
+    hasPreviousPage: page > 1,
     });
   }
 
@@ -188,8 +188,10 @@ export async function getAllMovies(req: Request, res: Response) {
     data: movies,
     page: page,
     limit: limit,
-    total: totalMoviesCount,
-    totalPages: Math.ceil(totalMoviesCount / limit),
+    total: totalPages,
+    totalPages:totalPages,
+    hasNextPage: page < totalPages,
+    hasPreviousPage: page > 1,
   });
 }
 

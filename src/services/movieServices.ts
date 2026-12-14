@@ -194,6 +194,10 @@ export async function fetchAllMovies(
   const offset = (pageNo - 1) * limit;
 
   const whereClause = buildMovieFilters(year, genre, minRating, search);
+  const orderByClause =
+    sortBy !== "id"
+      ? `m.${sortBy} ${orderBy}, m.id ASC`
+      : `m.${sortBy} ${orderBy}`;
   const result = await pool.query(
     `
     SELECT
@@ -221,7 +225,7 @@ export async function fetchAllMovies(
       m.id,
       d.first_name,
       d.last_name
-    ORDER BY m.${sortBy} ${orderBy}
+    ORDER BY ${orderByClause}
     LIMIT $${whereClause.values.length + 1}
     OFFSET $${whereClause.values.length + 2};
   `,
