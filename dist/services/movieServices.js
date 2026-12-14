@@ -1,12 +1,58 @@
 import { pool } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
 /**
- * Retrieve all movies from PostgreSQL.
+ * Build SQL filter conditions and parameter values for movie queries.
  *
- * @return {Promise<any[]>} Array of movie rows.
+ * @param year - Optional release year to match exactly.
+ * @param genre - Optional genre name to match case-insensitively.
+ * @param minRating - Optional minimum rating to include.
+ * @returns The SQL WHERE clause and ordered parameter values.
+ */
+function buildMovieFilters(year, genre, minRating) {
+    // Build conditions and values here.
+    const conditions = [];
+    const values = [];
+    if (year !== undefined) {
+        conditions.push(`m.release_year = $${values.length + 1}`);
+        values.push(year);
+    }
+    if (genre !== undefined) {
+        conditions.push(`
+    EXISTS (
+      SELECT 1
+        FROM movie_genres filter_mg
+        INNER JOIN genres filter_g
+          ON filter_mg.genre_id = filter_g.id
+        WHERE filter_mg.movie_id = m.id
+          AND filter_g.name ILIKE $${values.length + 1}
+    )
+  `);
+        values.push(genre);
+    }
+    if (minRating !== undefined) {
+        conditions.push(`m.rating >= $${values.length + 1}`);
+        values.push(minRating);
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    return {
+        sql: whereClause,
+        values: values
+    };
+}
+/**
+ * Retrieve a sorted page of movies from PostgreSQL.
+ *
+ * @param {number} pageNo - One-based page number to retrieve.
+ * @param {number} limit - Maximum number of movies per page.
+ * @param {string} sortBy - Movie column used to sort the results.
+ * @param {string} orderBy - Sort direction, such as ASC or DESC.
+ * @return {Promise<any[]>} Movie rows for the requested page.
  */
 // Retrieve all movies from PostgreSQL.
-export async function fetchAllMovies() {
+export async function fetchAllMovies(pageNo, limit, sortBy, orderBy, year, genre, minRating) {
+    // Calculate the number of rows to skip for the requested page.
+    const offset = (pageNo - 1) * limit;
+    const whereClause = buildMovieFilters(year, genre, minRating);
     const result = await pool.query(`
     SELECT
       m.id,
@@ -28,13 +74,30 @@ export async function fetchAllMovies() {
       ON m.id = mg.movie_id
     LEFT JOIN genres g
       ON mg.genre_id = g.id
+    ${whereClause.sql}
     GROUP BY
       m.id,
       d.first_name,
       d.last_name
-    ORDER BY m.id;
-  `);
+    ORDER BY m.${sortBy} ${orderBy}
+    LIMIT $${whereClause.values.length + 1}
+    OFFSET $${whereClause.values.length + 2};
+  `, [whereClause.values, limit, offset]);
     return result.rows;
+}
+/**
+ * Retrieve the total number of movies from PostgreSQL.
+ *
+ * @return {Promise<number>} The total movie count.
+ */
+export async function fetchTotalMovies(year, genre, minRating) {
+    const whereClause = buildMovieFilters(year, genre, minRating);
+    const result = await pool.query(`
+    SELECT COUNT(*) 
+    FROM movies m
+    ${whereClause.sql};
+    `, [whereClause.values]);
+    return Number(result.rows[0].count);
 }
 /**
  * Retrieve a single movie by ID from PostgreSQL.
@@ -350,11 +413,21 @@ export async function updateMovieInDatabase(movieId, title, release_year, durati
     finally {
         client.release();
     }
-    // TODO: 6. Resolve the genre name to a genre ID.
-    // TODO: 8. Retrieve the updated movie with fetchMovieById.
-    // TODO: 9. Commit the transaction and return the updated movie.
-    // TODO:
 }
+/**
+ * Apply the supplied movie field changes in a PostgreSQL transaction.
+ *
+ * @param {number} movieId - The ID of the movie to update.
+ * @param {string|undefined} title - Updated movie title, if supplied.
+ * @param {number|undefined} release_year - Updated release year, if supplied.
+ * @param {number|undefined} duration_minutes - Updated runtime, if supplied.
+ * @param {number|undefined} rating - Updated rating, if supplied.
+ * @param {string|undefined} language - Updated language, if supplied.
+ * @param {string|undefined} country - Updated country, if supplied.
+ * @param {string|undefined} genre - Updated genre name, if supplied.
+ * @param {string} [director] - Updated director's full name, if supplied.
+ * @return {Promise<any>} The updated movie row.
+ */
 export async function patchMovieInDatabase(movieId, title, release_year, duration_minutes, rating, language, country, genre, director) {
     // : 1. Open a database transaction.
     const client = await pool.connect();
@@ -365,7 +438,7 @@ export async function patchMovieInDatabase(movieId, title, release_year, duratio
         if (!existingMovie) {
             throw new AppError("Invalid movie. Movie not found.", 404);
         }
-        //
+        // 3. Dynamically build the UPDATE query based on the provided fields.
         const fields = [];
         const values = [];
         if (title !== undefined) {
@@ -406,14 +479,15 @@ export async function patchMovieInDatabase(movieId, title, release_year, duratio
         if (fields.length === 0 && genre === undefined) {
             throw new AppError("No fields provided for update.", 400);
         }
-        // dynamically build sql + Execute
-        const assignments = fields
-            .map((field, index) => `${field} = $${index + 1}`)
-            .join(", ");
-        const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
+        // 4. Dynamically build and execute the UPDATE query.
         if (fields.length > 0) {
+            const assignments = fields
+                .map((field, index) => `${field} = $${index + 1}`)
+                .join(", ");
+            const updateQuery = `UPDATE movies SET ${assignments} WHERE id = $${values.length + 1}`;
             await client.query(updateQuery, [...values, movieId]);
         }
+        // 5. Replace the movie's genre relationship in movie_genres BY 1st DELETE then INSERT
         if (genre !== undefined) {
             const genreResult = await client.query(`SELECT id
          FROM genres
@@ -422,26 +496,59 @@ export async function patchMovieInDatabase(movieId, title, release_year, duratio
                 throw new AppError("Invalid genre. Genre not found.", 400);
             }
             const genreId = genreResult.rows[0].id;
-            await client.query(`DELETE FROM movie_genres
-         WHERE movie_id = $1`, [movieId]);
             await client.query(`INSERT INTO movie_genres (movie_id, genre_id)
          VALUES ($1, $2)`, [movieId, genreId]);
         }
-        // 8. Retrieve the patch movie with fetchMovieById.
+        // 6. Retrieve the patched movie with fetchMovieById.
         const recentlyPatchecUpdatedMovie = await fetchMovieById(movieId, client);
         if (!recentlyPatchecUpdatedMovie) {
             throw new AppError("Movie not found after update.", 404);
         }
-        //  Commit the transaction and return the patched movie.
+        // 7. Commit the transaction and return the patched movie.
         await client.query("COMMIT");
         return recentlyPatchecUpdatedMovie;
     }
     catch (error) {
-        //. Roll back the transaction and release the client on failure or completion.
+        // 8. Roll back the transaction and release the client on failure or completion.
         await client.query("ROLLBACK");
         throw error;
     }
     finally {
+        // 9. Release the database client.
+        client.release();
+    }
+}
+/**
+ * Delete a movie from PostgreSQL.
+ *
+ * @param {number} movieId - The ID of the movie to delete.
+ * @return {Promise<void>} Resolves when the movie has been deleted.
+ */
+export async function deleteMovieInDatabase(movieId) {
+    // : 1. Open a database transaction.
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        // 2. Verify that the movie exists.
+        const existingMovie = await fetchMovieById(movieId, client);
+        if (!existingMovie) {
+            throw new AppError("Invalid movie. Movie not found.", 404);
+        }
+        // 3. Delete Movie Record
+        await client.query(`
+      DELETE FROM movies
+      WHERE id = $1
+    `, [movieId]);
+        // 4
+        await client.query("COMMIT");
+    }
+    catch (error) {
+        // 5. Roll back the transaction and release the client on failure or completion.
+        await client.query("ROLLBACK");
+        throw error;
+    }
+    finally {
+        // 6. Release the database client.
         client.release();
     }
 }

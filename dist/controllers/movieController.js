@@ -1,24 +1,76 @@
-import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
-import { fetchAllMovies, fetchMovieById, fetchMovieByYear, fetchMovieByGenre, fetchMovieByRating, createMovieInDatabase, updateMovieInDatabase, patchMovieInDatabase, } from "../services/movieServices.js";
+import { fetchAllMovies, fetchMovieById, fetchMovieByYear, fetchMovieByGenre, fetchMovieByRating, createMovieInDatabase, updateMovieInDatabase, patchMovieInDatabase, deleteMovieInDatabase, fetchTotalMovies, } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req, res) {
-    // 1. Fetch all movies from the database.
-    const movies = await fetchAllMovies();
-    // 2. Check whether the shared collection is empty.
+    // 1. Extract pagination parameters &  sorting query parameters.
+    let page = Number(req.query.page ?? 1);
+    let limit = Number(req.query.limit ?? 10);
+    const sortByQuery = req.query.sortBy;
+    const orderByQuery = req.query.order;
+    // 2. Extract the optional year,genre and minimum rating filter.
+    const year = req.query.year !== undefined ? Number(req.query.year) : undefined;
+    const genre = typeof req.query.genre === "string" ? req.query.genre.trim() : undefined;
+    const minRating = req.query.minRating !== undefined ? Number(req.query.minRating) : undefined;
+    // 3. Define the allowed sorting fields and directions.
+    const allowedSortFields = ["title", "release_year", "rating", "id"];
+    const allowedSortOrders = ["asc", "desc"];
+    // 4. Apply defaults and normalise sorting direction.
+    const sortBy = typeof sortByQuery === "string" ? sortByQuery : "id";
+    const orderBy = typeof orderByQuery === "string" ? orderByQuery.toLowerCase() : "asc";
+    // 5. Validate the sorting field and sorting direction.
+    if (sortByQuery !== undefined &&
+        (typeof sortByQuery !== "string" || !allowedSortFields.includes(sortBy))) {
+        throw new AppError(`Invalid sort field. Allowed fields: ${allowedSortFields.join(", ")}`, 400);
+    }
+    if (orderByQuery !== undefined &&
+        (typeof orderByQuery !== "string" || !allowedSortOrders.includes(orderBy))) {
+        throw new AppError(`Invalid sort order. Allowed orders: ${allowedSortOrders.join(", ")}`, 400);
+    }
+    // 6. Validate the page number , page size, year filter and genre type and value
+    if (!Number.isInteger(page) || page < 1) {
+        throw new AppError("Please provide a valid positive integer for page", 400);
+    }
+    if (!Number.isInteger(limit) || limit < 1) {
+        throw new AppError("Please provide a valid positive integer for limit", 400);
+    }
+    if (year !== undefined && (!Number.isInteger(year) || year < 1)) {
+        throw new AppError("Please provide a valid positive integer for year", 400);
+    }
+    if (req.query.genre !== undefined && (!genre || !genre.length)) {
+        throw new AppError("Please provide a valid genre", 400);
+    }
+    if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
+        throw new AppError("Genre must be a valid string", 400);
+    }
+    if (minRating !== undefined &&
+        (!Number.isFinite(minRating) || minRating < 0 || minRating > 10)) {
+        throw new AppError("Please provide a rating between 0 and 10", 400);
+    }
+    // 7. Fetch movies from the database and Count.
+    const movies = await fetchAllMovies(page, limit, sortBy, orderBy, year, genre, minRating);
+    const totalMoviesCount = await fetchTotalMovies(year, genre, minRating);
+    // 8. Check whether the result collection is empty.
     if (movies.length === 0) {
-        return res.status(204).json({
+        return res.status(200).json({
             success: true,
             count: 0,
             data: [],
             message: "No movies found",
+            page: page,
+            limit: limit,
+            total: totalMoviesCount,
+            totalPages: Math.ceil(totalMoviesCount / limit),
         });
     }
-    // 3. Return the collection and its record count.
+    // 9. Return the collection and pagination details.
     return res.status(200).json({
         success: true,
         count: movies.length,
         data: movies,
+        page: page,
+        limit: limit,
+        total: totalMoviesCount,
+        totalPages: Math.ceil(totalMoviesCount / limit),
     });
 }
 // GET /api/movies/:id - find and return one movie by ID.
@@ -105,64 +157,21 @@ export async function getMovieByRating(req, res) {
     });
 }
 // DELETE /api/movies/:id - remove a movie and confirm the deletion.
-export function deleteMovieById(req, res) {
+export async function deleteMovie(req, res) {
     // 1. Convert the route parameter to a numeric ID.
     const movieId = Number(req.params.id);
     // 2. Reject missing or non-integer ID values.
     if (!Number.isInteger(movieId) || movieId < 1) {
         throw new AppError("Please provide a valid positive integer ID", 400);
     }
-    // 3. Locate the movie's index in the collection.
-    const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-    // 4. Return a 404 error when the movie does not exist.
-    if (movieIndex === -1) {
-        throw new AppError("Movie not found", 404);
-    }
-    // 5. Remove the movie from the shared collection.
-    movies.splice(movieIndex, 1);
-    // 6. Confirm that the movie was deleted.
+    // 3.Call Method to Delete
+    await deleteMovieInDatabase(movieId);
     return res.status(200).json({
         success: true,
         message: "Movie deleted successfully",
     });
 }
 // POST /api/movies - generate an ID and add a new movie.
-// export async function createMovie(req: Request, res: Response) {
-//   // 1. Read movie fields from the validated request body.
-//   const {
-//     title,
-//     genre,
-//     year,
-//     rating,
-//     director,
-//     durationMinutes,
-//     language,
-//     country,
-//   } = req.body ?? {};
-//   // 2. Generate the next available ID.
-//   const id = Math.max(0, ...movies.map((movie) => movie.id)) + 1;
-//   // 3. Normalize optional fields and build the new movie.
-//   const newMovie = {
-//     id,
-//     title: title.trim(),
-//     genre: genre.trim(),
-//     year,
-//     rating: rating ?? 0,
-//     director: typeof director === "string" ? director.trim() : "Unknown",
-//     durationMinutes: durationMinutes ?? 0,
-//     language: typeof language === "string" ? language.trim() : "Unknown",
-//     country: typeof country === "string" ? country.trim() : "Unknown",
-//   };
-//   // 4. Add the normalized movie to the shared collection.
-//  // movies.push(newMovie);
-//   const result =  await createMovieInDatabase(newMovie);
-//   // 5. Return the newly created movie.
-//   return res.status(201).json({
-//     success: true,
-//     message: "New Movie has been created",
-//     newMovie,
-//   });
-// }
 export async function createMovie(req, res) {
     // 1. Read movie fields from the validated request body.
     const title = req.body.title.trim();
@@ -207,7 +216,7 @@ export async function updateMovie(req, res) {
     // 7. Return the replaced movie.
     return res.status(200).json({
         success: true,
-        message: "Movie updated successfully",
+        message: "Movie record updated successfully",
         data: updatedMovie,
     });
 }
@@ -219,52 +228,25 @@ export async function patchMovie(req, res) {
     if (!Number.isInteger(movieId) || movieId < 1) {
         throw new AppError("Please provide a valid positive integer ID", 400);
     }
-    const title = req.body.title.trim();
-    const genre = req.body.genre.trim();
+    // 3. Read the fields supplied in the request body.
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : undefined;
+    const genre = typeof req.body.genre === "string" ? req.body.genre.trim() : undefined;
     const director = typeof req.body.director === "string"
         ? req.body.director.trim()
         : undefined;
     const year = req.body.year;
-    const rating = req.body.rating ?? null;
-    const duration_minutes = req.body.durationMinutes ?? null;
-    const country = typeof req.body.country === "string" ? req.body.country.trim() : null;
-    const language = typeof req.body.language === "string" ? req.body.language.trim() : null;
+    const rating = req.body.rating ?? undefined;
+    const duration_minutes = req.body.durationMinutes ?? undefined;
+    const country = typeof req.body.country === "string" ? req.body.country.trim() : undefined;
+    const language = typeof req.body.language === "string"
+        ? req.body.language.trim()
+        : undefined;
+    // 4. Apply the supplied changes to the movie in the database.
     const patchedMovie = await patchMovieInDatabase(movieId, title, year, duration_minutes, rating, language, country, genre, director);
-    // 3. Find the movie's index in the collection.
-    // const movieIndex = movies.findIndex((movie) => movie.id === movieId);
-    // 4. Return a 404 error when the movie does not exist.
-    // if (movieIndex === -1) {
-    //   throw new AppError("Movie not found", 404);
-    // }
-    // 5. Read the fields supplied in the validated request body.
-    // const {
-    //   title,
-    //   genre,
-    //   year,
-    //   rating,
-    //   director,
-    //   durationMinutes,
-    //   language,
-    //   country,
-    // } = req.body ?? {};
-    // 6. Merge supplied updates into the existing movie.
-    // const updatedMovie = {
-    //   ...movies[movieIndex],
-    //   ...(title !== undefined && { title: title.trim() }),
-    //   ...(genre !== undefined && { genre: genre.trim() }),
-    //   ...(year !== undefined && { year }),
-    //   ...(rating !== undefined && { rating }),
-    //   ...(director !== undefined && { director: director.trim() }),
-    //   ...(durationMinutes !== undefined && { durationMinutes }),
-    //   ...(language !== undefined && { language: language.trim() }),
-    //   ...(country !== undefined && { country: country.trim() }),
-    // };
-    // 7. Store the merged movie in the collection.
-    //movies[movieIndex] = updatedMovie;
-    // 8. Return the updated movie.
+    // 5. Return the updated movie.
     return res.status(200).json({
         success: true,
-        message: "Movie updated successfully",
+        message: "Movie record updated successfully.",
         data: patchedMovie,
     });
 }

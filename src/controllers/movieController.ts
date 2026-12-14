@@ -1,5 +1,4 @@
 import { type Request, type Response } from "express";
-import { movies } from "../data/movie.js";
 import { AppError } from "../utils/AppError.js";
 import {
   fetchAllMovies,
@@ -15,23 +14,35 @@ import {
 } from "../services/movieServices.js";
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
+  // 1. Extract pagination parameters &  sorting query parameters.
   let page: number = Number(req.query.page ?? 1);
   let limit: number = Number(req.query.limit ?? 10);
-
-  const allowedSortFields = ["title", "release_year", "rating", "id"];
-  const allowedSortOrders = ["asc", "desc"];
-
-  // 1. Extract query parameters.
   const sortByQuery = req.query.sortBy;
   const orderByQuery = req.query.order;
 
-  // 2. Apply defaults and normalise sorting direction.
+  // 2. Extract the optional year,genre and minimum rating filter.
+  const year =
+    req.query.year !== undefined ? Number(req.query.year) : undefined;
+
+
+  const genre =
+    typeof req.query.genre === "string" ? req.query.genre.trim() : undefined;
+
+  const minRating =
+    req.query.minRating !== undefined ? Number(req.query.minRating) : undefined;
+
+  // 3. Define the allowed sorting fields and directions.
+  const allowedSortFields = ["title", "release_year", "rating", "id"];
+  const allowedSortOrders = ["asc", "desc"];
+
+
+
+  // 4. Apply defaults and normalise sorting direction.
   const sortBy = typeof sortByQuery === "string" ? sortByQuery : "id";
 
   const orderBy =
     typeof orderByQuery === "string" ? orderByQuery.toLowerCase() : "asc";
-
-  // 3. Validate sorting field.
+  // 5. Validate the sorting field and sorting direction.
   if (
     sortByQuery !== undefined &&
     (typeof sortByQuery !== "string" || !allowedSortFields.includes(sortBy))
@@ -42,7 +53,7 @@ export async function getAllMovies(req: Request, res: Response) {
     );
   }
 
-  // 4. Validate sorting direction.
+
   if (
     orderByQuery !== undefined &&
     (typeof orderByQuery !== "string" || !allowedSortOrders.includes(orderBy))
@@ -53,9 +64,12 @@ export async function getAllMovies(req: Request, res: Response) {
     );
   }
 
+  // 6. Validate the page number , page size, year filter and genre type and value
   if (!Number.isInteger(page) || page < 1) {
     throw new AppError("Please provide a valid positive integer for page", 400);
   }
+
+
   if (!Number.isInteger(limit) || limit < 1) {
     throw new AppError(
       "Please provide a valid positive integer for limit",
@@ -63,10 +77,46 @@ export async function getAllMovies(req: Request, res: Response) {
     );
   }
 
-  // 1. Fetch all movies from the database.
-  const movies = await fetchAllMovies(page, limit, sortBy, orderBy);
-  const totalMoviesCount = await fetchTotalMovies();
-  // 2. Check whether the shared collection is empty.
+
+  if (year !== undefined && (!Number.isInteger(year) || year < 1)) {
+    throw new AppError("Please provide a valid positive integer for year", 400);
+  }
+
+
+  if (req.query.genre !== undefined && (!genre || !genre.length)) {
+    throw new AppError("Please provide a valid genre", 400);
+  }
+
+ 
+  if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
+    throw new AppError("Genre must be a valid string", 400);
+  }
+
+
+  if (
+    minRating !== undefined &&
+    (!Number.isFinite(minRating) || minRating < 0 || minRating > 10)
+  ) {
+    throw new AppError("Please provide a rating between 0 and 10", 400);
+  }
+
+  // 7. Fetch movies from the database and Count.
+  const movies = await fetchAllMovies(
+    page,
+    limit,
+    sortBy,
+    orderBy,
+    year,
+    genre,
+    minRating,
+  );
+  const totalMoviesCount = await fetchTotalMovies(
+    year,
+    genre,
+    minRating,
+  );
+
+  // 8. Check whether the result collection is empty.
   if (movies.length === 0) {
     return res.status(200).json({
       success: true,
@@ -80,7 +130,7 @@ export async function getAllMovies(req: Request, res: Response) {
     });
   }
 
-  // 3. Return the collection and its record count.
+  // 9. Return the collection and pagination details.
   return res.status(200).json({
     success: true,
     count: movies.length,

@@ -1,6 +1,6 @@
 import { Router } from "express";
 // Route handlers for movie operations.
-import { getAllMovies, getMovieById, getMovieByYear, getMovieByGenre, getMovieByRating, deleteMovieById, createMovie, updateMovie, patchMovie } from "../controllers/movieController.js";
+import { getAllMovies, getMovieById, getMovieByYear, getMovieByGenre, getMovieByRating, deleteMovie, createMovie, updateMovie, patchMovie } from "../controllers/movieController.js";
 import { validateCreateMovie } from "../middleware/validateCreateMovie.js";
 import { validatePatchMovie } from "../middleware/validatePatchMovie.js";
 import { validateUpdateMovie } from "../middleware/validateUpdateMovie.js";
@@ -23,6 +23,6 @@ router.patch("/:id", validatePatchMovie, patchMovie);
 // POST /api/movies - create a movie.
 router.post("/", validateCreateMovie, createMovie);
 // DELETE /api/movies/:id - remove a movie.
-router.delete("/:id", deleteMovieById);
+router.delete("/:id", deleteMovie);
 // Register this router under /api/movies.
 export default router;

@@ -1,18 +1,79 @@
 import { pool } from "../config/database.js";
 import type { PoolClient } from "pg";
 import { AppError } from "../utils/AppError.js";
+
 /**
- * Retrieve all movies from PostgreSQL.
+ * Build SQL filter conditions and parameter values for movie queries.
  *
- * @return {Promise<any[]>} Array of movie rows.
+ * @param year - Optional release year to match exactly.
+ * @param genre - Optional genre name to match case-insensitively.
+ * @param minRating - Optional minimum rating to include.
+ * @returns The SQL WHERE clause and ordered parameter values.
+ */
+function buildMovieFilters(
+  year: number | undefined,
+  genre: string | undefined,
+  minRating: number | undefined,
+): { sql: string; values: unknown[] } {
+  // Build conditions and values here.
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+  if (year !== undefined) {
+    conditions.push(`m.release_year = $${values.length + 1}`);
+    values.push(year);
+  }
+
+  if (genre !== undefined) {
+    conditions.push(`
+    EXISTS (
+      SELECT 1
+        FROM movie_genres filter_mg
+        INNER JOIN genres filter_g
+          ON filter_mg.genre_id = filter_g.id
+        WHERE filter_mg.movie_id = m.id
+          AND filter_g.name ILIKE $${values.length + 1}
+    )
+  `);
+    values.push(genre);
+  }
+  if (minRating !== undefined) {
+    conditions.push(`m.rating >= $${values.length + 1}`);
+    values.push(minRating);
+  }
+  const whereClause =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  return {
+    sql: whereClause,
+    values: values,
+  };
+}
+
+/**
+ * Retrieve a sorted page of movies from PostgreSQL.
+ *
+ * @param {number} pageNo - One-based page number to retrieve.
+ * @param {number} limit - Maximum number of movies per page.
+ * @param {string} sortBy - Movie column used to sort the results.
+ * @param {string} orderBy - Sort direction, such as ASC or DESC.
+ * @return {Promise<any[]>} Movie rows for the requested page.
  */
 // Retrieve all movies from PostgreSQL.
-export async function fetchAllMovies(pageNo:number,
-limit:number,
-sortBy:string,
-orderBy:string) {
+export async function fetchAllMovies(
+  pageNo: number,
+  limit: number,
+  sortBy: string,
+  orderBy: string,
+  year: number | undefined,
+  genre: string | undefined,
+  minRating: number | undefined,
+) {
+  // Calculate the number of rows to skip for the requested page.
   const offset = (pageNo - 1) * limit;
-  const result = await pool.query(`
+
+  const whereClause = buildMovieFilters(year, genre, minRating);
+  const result = await pool.query(
+    `
     SELECT
       m.id,
       m.title,
@@ -33,15 +94,17 @@ orderBy:string) {
       ON m.id = mg.movie_id
     LEFT JOIN genres g
       ON mg.genre_id = g.id
+    ${whereClause.sql}
     GROUP BY
       m.id,
       d.first_name,
       d.last_name
     ORDER BY m.${sortBy} ${orderBy}
-    LIMIT $1
-    OFFSET $2;
-  `,[limit,offset]);
-
+    LIMIT $${whereClause.values.length + 1}
+    OFFSET $${whereClause.values.length + 2};
+  `,
+    [...whereClause.values, limit, offset],
+  );
   return result.rows;
 }
 
@@ -50,8 +113,20 @@ orderBy:string) {
  *
  * @return {Promise<number>} The total movie count.
  */
-export async function fetchTotalMovies(): Promise<number> {
-  const result = await pool.query("SELECT COUNT(*) FROM movies;");
+export async function fetchTotalMovies(
+  year: number | undefined,
+  genre: string | undefined,
+  minRating: number | undefined,
+): Promise<number> {
+  const whereClause = buildMovieFilters(year, genre, minRating);
+  const result = await pool.query(
+    `
+    SELECT COUNT(*) 
+    FROM movies m
+    ${whereClause.sql};
+    `,
+    whereClause.values,
+  );
   return Number(result.rows[0].count);
 }
 
@@ -568,8 +643,6 @@ export async function patchMovieInDatabase(
       }
 
       const genreId = genreResult.rows[0].id;
-
-      
 
       await client.query(
         `INSERT INTO movie_genres (movie_id, genre_id)
