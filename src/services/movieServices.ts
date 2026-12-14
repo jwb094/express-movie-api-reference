@@ -8,6 +8,7 @@ import { AppError } from "../utils/AppError.js";
  * @param year - Optional release year to match exactly.
  * @param genre - Optional genre name to match case-insensitively.
  * @param minRating - Optional minimum rating to include.
+ * @param search - Optional partial title or director name to match literally.
  * @returns The SQL WHERE clause and ordered parameter values.
  */
 function buildMovieFilters(
@@ -43,18 +44,18 @@ function buildMovieFilters(
   }
 
   if (search !== undefined) {
+    const escapedSearch = search.replace(/[!%_]/g, "!$&");
     conditions.push(`(
-    m.title ILIKE $${values.length + 1}
-    OR CONCAT(d.first_name, ' ', d.last_name) ILIKE $${values.length + 1}
+    m.title ILIKE $${values.length + 1} ESCAPE '!'
+    OR CONCAT(d.first_name, ' ', d.last_name) ILIKE $${values.length + 1} ESCAPE '!'
   )`);
 
-    values.push(`%${search}%`);
+    values.push(`%${escapedSearch}%`);
   }
 
   const whereClause =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  console.log(whereClause);
   return {
     sql: whereClause,
     values: values,
@@ -192,12 +193,38 @@ export async function fetchAllMovies(
 ) {
   // Calculate the number of rows to skip for the requested page.
   const offset = (pageNo - 1) * limit;
+const normalisedOrder = orderBy.toLowerCase();
+  const allowedSortFields = [
+    "title",
+    "release_year",
+    "rating",
+    "id",
+    "duration_minutes",
+    "language",
+    "country",
+  ];
+
+  const allowedSortOrders = ["asc", "desc"];
+
+  if (!allowedSortFields.includes(sortBy)) {
+    throw new AppError(
+      `Invalid sort field. Allowed fields: ${allowedSortFields.join(", ")}`,
+      400,
+    );
+  }
+
+  if (!allowedSortOrders.includes(normalisedOrder)) {
+    throw new AppError(
+      `Invalid sort order. Allowed orders: ${allowedSortOrders.join(", ")}`,
+      400,
+    );
+  }
 
   const whereClause = buildMovieFilters(year, genre, minRating, search);
   const orderByClause =
     sortBy !== "id"
-      ? `m.${sortBy} ${orderBy}, m.id ASC`
-      : `m.${sortBy} ${orderBy}`;
+      ? `m.${sortBy} ${normalisedOrder}, m.id ASC`
+      : `m.${sortBy} ${normalisedOrder}`;
   const result = await pool.query(
     `
     SELECT
