@@ -223,8 +223,8 @@ const normalisedOrder = orderBy.toLowerCase();
   const whereClause = buildMovieFilters(year, genre, minRating, search);
   const orderByClause =
     sortBy !== "id"
-      ? `m.${sortBy} ${normalisedOrder}, m.id ASC`
-      : `m.${sortBy} ${normalisedOrder}`;
+      ? `m.${sortBy} ${normalisedOrder} NULLS LAST, m.id ASC`
+      : `m.${sortBy} ${normalisedOrder} `;
   const result = await pool.query(
     `
     SELECT
