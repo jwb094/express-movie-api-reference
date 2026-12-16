@@ -21,10 +21,13 @@ export function validateCreateMovie(req, res, next) {
             message: "Genre must be a non-empty string",
         });
     }
-    if (typeof year !== "number" || !Number.isInteger(year) || year < 1) {
+    if (typeof year !== "number"
+        || !Number.isInteger(year)
+        || year < 1888
+        || year > 2100) {
         return res.status(400).json({
             success: false,
-            message: "Year must be a positive integer",
+            message: "Year must be an integer between 1888 and 2100",
         });
     }
     if (rating !== undefined &&

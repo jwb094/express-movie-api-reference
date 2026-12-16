@@ -1,7 +1,7 @@
 import { AppError } from "../utils/AppError.js";
 export const errorHandler = (err, _req, res, _next) => {
     // Log the error for server-side debugging.
-    console.error(`Reached ErroHandlermiddleware - ${err}`);
+    console.error("Error handler:", err);
     // 1. Handle expected application errors.
     if (err instanceof AppError) {
         return res.status(err.statusCode).json({
