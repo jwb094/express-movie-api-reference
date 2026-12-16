@@ -306,7 +306,7 @@ export async function updateMovie(req: Request, res: Response) {
   const director =
     typeof req.body.director === "string"
       ? req.body.director.trim()
-      : undefined;
+      : null;
 
   const year = req.body.year;
 

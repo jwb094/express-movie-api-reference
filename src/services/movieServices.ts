@@ -193,7 +193,7 @@ export async function fetchAllMovies(
 ) {
   // Calculate the number of rows to skip for the requested page.
   const offset = (pageNo - 1) * limit;
-const normalisedOrder = orderBy.toLowerCase();
+  const normalisedOrder = orderBy.toLowerCase();
   const allowedSortFields = [
     "title",
     "release_year",
@@ -305,7 +305,10 @@ export async function fetchMovieById(movieId: number, client?: PoolClient) {
       m.duration_minutes,
       m.language,
       m.country,
-      CONCAT(d.first_name, ' ', d.last_name) AS director,
+      NULLIF(
+  CONCAT_WS(' ', d.first_name, d.last_name),
+  ''
+) AS director,
       COALESCE(
         ARRAY_AGG(DISTINCT g.name) FILTER (WHERE g.name IS NOT NULL),
         ARRAY[]::varchar[]
@@ -474,7 +477,7 @@ export async function updateMovieInDatabase(
   language: string | null,
   country: string | null,
   genre: string,
-  director?: string,
+  director?: string | null,
 ) {
   // TODO: 1. Open a database transaction.
   const client = await pool.connect();
@@ -505,7 +508,7 @@ export async function updateMovieInDatabase(
       }
       directorId = directorResult.rows[0].id;
     }
-    //  5. Update the movie record in the movies table.
+    //  4. Update the movie record in the movies table.
     const updatedMovie = await client.query(
       `
   UPDATE movies
@@ -516,7 +519,8 @@ export async function updateMovieInDatabase(
     duration_minutes = $4,
     language = $5,
     country = $6,
-    director_id = $7
+    director_id = $7,
+      updated_at = CURRENT_TIMESTAMP
   WHERE id = $8;
   `,
       [
@@ -531,7 +535,7 @@ export async function updateMovieInDatabase(
       ],
     );
 
-    // 6. Get genre ID through name
+    // 5. Get genre ID through name
     const genreResult = await client.query(
       `SELECT id
        FROM genres
@@ -546,7 +550,7 @@ export async function updateMovieInDatabase(
     } else {
       genreId = genreResult.rows[0].id;
     }
-    //  7. Replace the movie's genre relationship in movie_genres BY 1st DELETE then INSERT
+    //  6. Replace the movie's genre relationship in movie_genres BY 1st DELETE then INSERT
     await client.query(
       `DELETE FROM movie_genres
       WHERE movie_id = $1;`,
@@ -559,16 +563,16 @@ export async function updateMovieInDatabase(
       [movieId, genreId],
     );
 
-    // 8. Retrieve the updated movie with fetchMovieById.
+    // 7. Retrieve the updated movie with fetchMovieById.
     const recentlyUpdatedMovie = await fetchMovieById(movieId, client);
     if (!recentlyUpdatedMovie) {
       throw new AppError("Movie not found after update.", 404);
     }
-    // 9. Commit the transaction and return the updated movie.
+    // 8. Commit the transaction and return the updated movie.
     await client.query("COMMIT");
     return recentlyUpdatedMovie;
   } catch (error) {
-    //10. Roll back the transaction and release the client on failure or completion.
+    //9. Roll back the transaction and release the client on failure or completion.
     await client.query("ROLLBACK");
     throw error;
   } finally {

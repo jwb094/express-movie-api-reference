@@ -50,27 +50,30 @@ export function validateUpdateMovie(
     });
   }
 
-  if (typeof rating !== "number" || rating < 0 || rating > 10) {
+  if (rating !== null &&
+    (typeof rating !== "number" 
+    ||  !Number.isFinite(rating)
+    || rating < 0 
+    || rating > 10)) {
     return res.status(400).json({
       success: false,
-      message: "Rating must be a number between 0 and 10",
+message: "Rating must be a number between 0 and 10, or null",
     });
   }
 
   if (
-    director !== undefined &&
+    director !== null &&
     (typeof director !== "string" || director.trim() === "")
   ) {
     return res.status(400).json({
       success: false,
-      message: "Director must be a non-empty string",
+      message: "Director must be a non-empty string or null",
     });
   }
 
-  if (
-    durationMinutes !== undefined &&
-    (typeof durationMinutes !== "number" ||
-      !Number.isInteger(durationMinutes) ||
+  if ( durationMinutes !== null &&
+    (typeof durationMinutes !== "number" 
+      || !Number.isInteger(durationMinutes) ||
       durationMinutes < 1)
   ) {
     return res.status(400).json({
@@ -80,22 +83,22 @@ export function validateUpdateMovie(
   }
 
   if (
-    language !== undefined &&
+    language !== null &&
     (typeof language !== "string" || language.trim() === "")
   ) {
     return res.status(400).json({
       success: false,
-      message: "Language must be a non-empty string",
+      message:"Language must be a non-empty string or null",
     });
   }
 
   if (
-    country !== undefined &&
+    country !== null &&
     (typeof country !== "string" || country.trim() === "")
   ) {
     return res.status(400).json({
       success: false,
-      message: "Country must be a non-empty string",
+      message: "Country must be a non-empty string or null",
     });
   }
 
