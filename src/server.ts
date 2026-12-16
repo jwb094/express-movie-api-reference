@@ -23,13 +23,14 @@ app.use(requestLogger);
 //   });
 // });
 
-// Register movie routes.
-app.use("/api/movies", movieRoutes);
-
 // Temporary route for testing error handling.
 // app.get("/api/test-error", (_req, _res) => {
 //   throw new Error("Something unexpected happened");
 // });
+
+// Register movie routes.
+app.use("/api/movies", movieRoutes);
+
 
 // Handle requests that do not match a route.
 app.use((_req, _res, next) => {
