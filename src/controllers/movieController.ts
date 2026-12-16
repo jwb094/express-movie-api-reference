@@ -170,20 +170,7 @@ export async function getAllMovies(req: Request, res: Response) {
   );
   const totalPages = Math.ceil(totalMoviesCount / limit);
   // 8. Check whether the result collection is empty.
-  if (movies.length === 0) {
-    return res.status(200).json({
-      success: true,
-      count: 0,
-      data: [],
-      message: "No movies found",
-      page: page,
-      limit: limit,
-      total: totalMoviesCount,
-      totalPages: Math.ceil(totalMoviesCount / limit),
-      hasNextPage: page < totalPages,
-      hasPreviousPage: page > 1,
-    });
-  }
+
 
   // 9. Return the collection and pagination details.
   return res.status(200).json({
