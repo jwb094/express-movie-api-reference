@@ -13,8 +13,13 @@ import {
   updateMovieInDatabase as updateMovieInModel,
 } from "../models/movieModel.js";
 
-
-
+/**
+ * Retrieve a movie by ID from the movie model.
+ *
+ * @param {number} movieId - The ID of the movie to retrieve.
+ * @param {PoolClient} [client] - Optional transaction client.
+ * @returns {Promise<any>} The matching movie row or undefined.
+ */
 export async function fetchMovieById(movieId: number, client?: PoolClient) {
   return fetchMovieByIdInModel(movieId, client);
 }
