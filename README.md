@@ -20,26 +20,34 @@ A small Express and TypeScript REST API for learning how an API is organized. It
 ```text
 movie-api/
 ├── src/
+│   ├── app.ts                   # Express app, middleware, routes, and error handling
+│   ├── server.ts                # loads environment, connects to DB, starts listening
 │   ├── config/
 │   │   ├── database.ts          # pg Pool + connectDatabase() startup check
-│   │   └── env.ts               # loads .env and validates PORT / NODE_ENV / DATABASE_URL
+│   │   └── env.ts               # validates PORT / NODE_ENV / DATABASE_URL
 │   ├── controllers/
 │   │   └── movieController.ts   # PostgreSQL-backed CRUD handlers
 │   ├── data/
 │   │   └── movie.ts             # 25 sample movies (legacy seed data)
-│   ├── services/
-│   │   └── movieServices.ts     # SQL queries against PostgreSQL
-│   ├── middleware/
+│   ├── middleware/              # Request logging, error handling, and validation
 │   │   ├── errorHandler.ts
 │   │   ├── requestLogger.ts
 │   │   ├── validateCreateMovie.ts
+│   │   ├── validateGetAllMoviefields.ts
+│   │   ├── validateGetMovieByGenre.ts
+│   │   ├── validateGetMovieById.ts
+│   │   ├── validateGetMovieByRating.ts
+│   │   ├── validategetMovieByYear.ts
 │   │   ├── validatePatchMovie.ts
 │   │   └── validateUpdateMovie.ts
-│   ├── routes/
-│   │   └── movieRoutes.ts
+│   ├── models/
+│   │   └── movieModel.ts        # PostgreSQL queries and transactions
+│   ├── routes/                  # API endpoint and middleware/controller wiring
+│   │   └── movieRoutes.ts       # Movie API route definitions
+│   ├── services/
+│   │   └── movieServices.ts     # Service functions called by controllers
 │   ├── utils/
 │   │   └── AppError.ts
-│   └── server.ts                # middleware, routes, DB-gated startup
 ├── .env.example                 # template for required environment variables
 └── package.json
 ```
@@ -339,15 +347,15 @@ Client request: GET /api/movies?title=dark%20knight&year=2010&genre=Sci-Fi&minRa
                          v
 +-----------------------------------------------+
 | movie router matches GET /api/movies          |
+| validateGetAllMovie checks query parameters   |
 +------------------------+----------------------+
                          |
                          v
 +-----------------------------------------------+
-| getAllMovies controller                       |
-|  1. parse and validate query parameters      |
-|  2. apply filter, sorting, and pagination    |
-|  3. fetch movies and count matching rows      |
-|  4. return 200 OK with page metadata          |
+| getAllMovies parses/defaults query values     |
+| -> movieServices delegates to movieModel      |
+| model queries page/count; controller responds |
+| 200 JSON with pagination metadata             |
 +------------------------+----------------------+
                          |
                          v
@@ -355,6 +363,8 @@ Client request: GET /api/movies?title=dark%20knight&year=2010&genre=Sci-Fi&minRa
 | JSON response returned to client              |
 +-----------------------------------------------+
 ```
+
+The route runs `validateGetAllMovie` before the controller. The controller calls `movieServices.ts`, which delegates to `movieModel.ts` to build filters and execute parameterized page and count queries. Validation and processing errors go to the centralized `errorHandler`.
 
 The collection endpoint accepts these query parameters:
 
@@ -364,12 +374,12 @@ The collection endpoint accepts these query parameters:
 | `limit` | `10` | Positive integer. Maximum number of movies in the page. |
 | `year` | none | Positive integer matched exactly against `release_year`. |
 | `genre` | none | Non-empty string matched case-insensitively against genre names. |
-| `title` | none | Non-empty string matched case-insensitively against any part of the movie title. |
+| `title` | none | Non-empty string matched case-insensitively against any part of the title or director name. |
 | `minRating` | none | Number from `0` to `10`; matches movies whose rating is at least this value. |
-| `sortBy` | `id` | One of `title`, `release_year`, `rating`, or `id`. |
+| `sortBy` | `id` | One of `title`, `release_year`, `rating`, `id`, `duration_minutes`, `language`, or `country`. |
 | `order` | `asc` | One of `asc` or `desc`, case-insensitive. |
 
-Filters are combined with SQL `AND` logic. `title` performs a partial match, so `title=dark%20knight` matches titles containing “dark knight”, regardless of case. `total` and `totalPages` describe the filtered result set, not only the current page.
+Filters are combined with SQL `AND` logic. `title` performs a partial match against movie titles and director names, so `title=dark%20knight` matches either, regardless of case. `total` and `totalPages` describe the filtered result set, not only the current page.
 
 List movies:
 
