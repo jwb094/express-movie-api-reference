@@ -58,13 +58,13 @@ export async function createMovie(req: Request, res: Response) {
 
 // GET /api/movies - return the current movie collection and record count.
 export async function getAllMovies(req: Request, res: Response) {
-  // 1. Extract pagination parameters &  sorting query parameters.
+  // Extract pagination and sorting parameters.
   const page: number = Number(req.query.page ?? 1);
   const limit: number = Number(req.query.limit ?? 10);
   const sortByQuery = req.query.sortBy;
   const orderByQuery = req.query.order;
 
-  // 2. Extract the optional year,genre and minimum rating filter.
+  // Extract optional filters.
   const year =
     req.query.year !== undefined ? Number(req.query.year) : undefined;
 
@@ -77,81 +77,13 @@ export async function getAllMovies(req: Request, res: Response) {
   const search =
     typeof req.query.title === "string" ? req.query.title.trim() : undefined;
 
-  // 3. Define the allowed sorting fields and directions.
-  const allowedSortFields = [
-    "title",
-    "release_year",
-    "rating",
-    "id",
-    "duration_minutes",
-    "language",
-    "country",
-  ];
-  const allowedSortOrders = ["asc", "desc"];
-
-  // 4. Apply defaults and normalise sorting direction.
+  // Apply defaults and normalise sorting direction.
   const sortBy = typeof sortByQuery === "string" ? sortByQuery : "id";
 
   const orderBy =
     typeof orderByQuery === "string" ? orderByQuery.toLowerCase() : "asc";
-  // 5. Validate the sorting field and sorting direction.
-  if (
-    sortByQuery !== undefined &&
-    (typeof sortByQuery !== "string" || !allowedSortFields.includes(sortBy))
-  ) {
-    throw new AppError(
-      `Invalid sort field. Allowed fields: ${allowedSortFields.join(", ")}`,
-      400,
-    );
-  }
 
-  if (
-    orderByQuery !== undefined &&
-    (typeof orderByQuery !== "string" || !allowedSortOrders.includes(orderBy))
-  ) {
-    throw new AppError(
-      `Invalid sort order. Allowed orders: ${allowedSortOrders.join(", ")}`,
-      400,
-    );
-  }
-
-  // 6. Validate the page number , page size, year filter and genre type and value
-  if (!Number.isInteger(page) || page < 1) {
-    throw new AppError("Please provide a valid positive integer for page", 400);
-  }
-
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-    throw new AppError("Please provide a valid limit between 1 and 100", 400);
-  }
-
-  if (year !== undefined && (!Number.isInteger(year) || year < 1)) {
-    throw new AppError("Please provide a valid positive integer for year", 400);
-  }
-
-  if (req.query.genre !== undefined && (!genre || !genre.length)) {
-    throw new AppError("Please provide a valid genre", 400);
-  }
-
-  if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
-    throw new AppError("Genre must be a valid string", 400);
-  }
-
-  if (req.query.title !== undefined && typeof req.query.title !== "string") {
-    throw new AppError("Title must be a valid string", 400);
-  }
-
-  if (req.query.title !== undefined && !search) {
-    throw new AppError("Please provide a valid movie title", 400);
-  }
-
-  if (
-    minRating !== undefined &&
-    (!Number.isFinite(minRating) || minRating < 0 || minRating > 10)
-  ) {
-    throw new AppError("Please provide a rating between 0 and 10", 400);
-  }
-
-  // 7. Fetch movies from the database and Count.
+  // Fetch movies from the database and count them.
   const movies = await fetchAllMovies(
     page,
     limit,
@@ -169,10 +101,8 @@ export async function getAllMovies(req: Request, res: Response) {
     search,
   );
   const totalPages = Math.ceil(totalMoviesCount / limit);
-  // 8. Check whether the result collection is empty.
 
-
-  // 9. Return the collection and pagination details.
+  // Return the collection and pagination details.
   return res.status(200).json({
     success: true,
     count: movies.length,
@@ -188,23 +118,18 @@ export async function getAllMovies(req: Request, res: Response) {
 
 // GET /api/movies/:id - find and return one movie by ID.
 export async function getMovieById(req: Request, res: Response) {
-  // 1. Convert the route parameter to a numeric ID.
+  // Convert the route parameter to a numeric ID.
   const movieId = Number(req.params.id);
 
-  // 2. Validate the movie ID.
-  if (!Number.isInteger(movieId) || movieId < 1) {
-    throw new AppError("Please provide a valid positive integer ID", 400);
-  }
-
-  // 3. Fetch the movie by ID from the database.
+  // Fetch the movie by ID from the database.
   const movie = await fetchMovieById(movieId);
 
-  // 4. Return a 404 error when no matching movie exists.
+  // Return a 404 error when no matching movie exists.
   if (!movie) {
     throw new AppError("Movie not found", 404);
   }
 
-  // 5. Return the matching movie in a successful response.
+  // Return the matching movie in a successful response.
   return res.status(200).json({
     success: true,
     data: movie,
@@ -213,22 +138,17 @@ export async function getMovieById(req: Request, res: Response) {
 
 // GET /api/movies/year/:year - return all movies for a given year.
 export async function getMovieByYear(req: Request, res: Response) {
-  // 1. Convert the route parameter to a number.
+  // Convert the route parameter to a number.
   const searchYear = Number(req.params.year);
 
-  // 2. Reject missing, non-integer, or non-positive year values.
-  if (!Number.isInteger(searchYear) || searchYear < 1) {
-    throw new AppError("Please provide a valid year", 400);
-  }
-
-  // 3. Fetch movies by year from the database.
+  // Fetch movies by year from the database.
   const moviesByYear = await fetchMovieByYear(searchYear);
-  // 4. Return a 404 error when the year has no matches.
+  // Return a 404 error when the year has no matches.
   if (moviesByYear.length === 0) {
     throw new AppError(`No movies found for year ${searchYear}`, 404);
   }
 
-  // 5. Return the matching movies and result count.
+  // Return the matching movies and result count.
   return res.status(200).json({
     success: true,
     count: moviesByYear.length,
@@ -238,23 +158,18 @@ export async function getMovieByYear(req: Request, res: Response) {
 
 // GET /api/movies/genre/:genre - return all movies for a genre.
 export async function getMovieByGenre(req: Request, res: Response) {
-  // 1. Get the genre from the route parameter.
+  // Get the genre from the route parameter.
   const searchGenre = String(req.params.genre).trim();
 
-  // 2. Reject values that cannot be treated as strings.
-  if (!searchGenre) {
-    throw new AppError("Please provide a valid genre", 400);
-  }
-
-  // 3. Filter the collection case-insensitively by genre.
+  // Filter the collection case-insensitively by genre.
   const moviesByGenre = await fetchMovieByGenre(searchGenre);
 
-  // 4. Return a 404 error when the genre has no matches.
+  // Return a 404 error when the genre has no matches.
   if (moviesByGenre.length === 0) {
     throw new AppError(`No movies found for genre ${searchGenre}`, 404);
   }
 
-  // 5. Return the matching movies and result count.
+  // Return the matching movies and result count.
   return res.status(200).json({
     success: true,
     count: moviesByGenre.length,
@@ -264,23 +179,18 @@ export async function getMovieByGenre(req: Request, res: Response) {
 
 // GET /api/movies/ratings/:rating - return movies at or above a rating.
 export async function getMovieByRating(req: Request, res: Response) {
-  // 1. Convert the route parameter to a numeric rating.
+  // Convert the route parameter to a numeric rating.
   const rating = Number(req.params.rating);
 
-  // 2. Reject missing or non-integer rating values.
-  if (!Number.isFinite(rating) || rating < 0 || rating > 10) {
-    throw new AppError("Please provide a rating between 0 and 10", 400);
-  }
-
-  // 3. Fetch movies with ratings at or above the threshold from the database.
+  // Fetch movies with ratings at or above the threshold from the database.
   const moviesByRating = await fetchMovieByRating(rating);
 
-  // 4. Return a 404 error when no movie meets the threshold.
+  // Return a 404 error when no movie meets the threshold.
   if (moviesByRating.length === 0) {
     throw new AppError(`Found no movies with ratings of ${rating}`, 404);
   }
 
-  // 5. Return the matching movies and result count.
+  // Return the matching movies and result count.
   return res.status(200).json({
     success: true,
     count: moviesByRating.length,
