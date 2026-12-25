@@ -83,6 +83,22 @@ export async function getAllMovies(req: Request, res: Response) {
   const orderBy =
     typeof orderByQuery === "string" ? orderByQuery.toLowerCase() : "asc";
 
+  const startYear =
+    req.query.startYear !== undefined ? Number(req.query.startYear) : undefined;
+
+  const endYear =
+    req.query.endYear !== undefined ? Number(req.query.endYear) : undefined;
+
+  const startLetter =
+    typeof req.query.startLetter === "string"
+      ? req.query.startLetter.trim().toUpperCase()
+      : undefined;
+
+  const endLetter =
+    typeof req.query.endLetter === "string"
+      ? req.query.endLetter.trim().toUpperCase()
+      : undefined;
+
   // Fetch movies from the database and count them.
   const movies = await fetchAllMovies(
     page,
@@ -93,12 +109,20 @@ export async function getAllMovies(req: Request, res: Response) {
     genre,
     minRating,
     search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
   );
   const totalMoviesCount = await fetchTotalMovies(
     year,
     genre,
     minRating,
     search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
   );
   const totalPages = Math.ceil(totalMoviesCount / limit);
 
@@ -214,9 +238,7 @@ export async function updateMovie(req: Request, res: Response) {
   const genre = req.body.genre.trim();
 
   const director =
-    typeof req.body.director === "string"
-      ? req.body.director.trim()
-      : null;
+    typeof req.body.director === "string" ? req.body.director.trim() : null;
 
   const year = req.body.year;
 

@@ -78,6 +78,10 @@ export async function fetchAllMovies(
   genre: string | undefined,
   minRating: number | undefined,
   search: string | undefined,
+  startYear: number | undefined,
+  endYear: number | undefined,
+  startLetter: string | undefined,
+  endLetter: string | undefined,
 ) {
   return fetchAllMoviesInModel(
     pageNo,
@@ -88,6 +92,10 @@ export async function fetchAllMovies(
     genre,
     minRating,
     search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
   );
 }
 
@@ -101,8 +109,21 @@ export async function fetchTotalMovies(
   genre: string | undefined,
   minRating: number | undefined,
   search: string | undefined,
+  startYear: number | undefined,
+  endYear: number | undefined,
+  startLetter: string | undefined,
+  endLetter: string | undefined,
 ): Promise<number> {
-  return fetchTotalMoviesInModel(year, genre, minRating, search);
+  return fetchTotalMoviesInModel(
+    year,
+    genre,
+    minRating,
+    search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
+  );
 }
 
 /**

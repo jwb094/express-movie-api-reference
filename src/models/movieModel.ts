@@ -16,6 +16,10 @@ function buildMovieFilters(
   genre: string | undefined,
   minRating: number | undefined,
   search: string | undefined,
+  startYear: number | undefined,
+  endYear: number | undefined,
+  startLetter: string | undefined,
+  endLetter: string | undefined,
 ): { sql: string; values: unknown[] } {
   const conditions: string[] = [];
   const values: unknown[] = [];
@@ -50,6 +54,20 @@ function buildMovieFilters(
   )`);
 
     values.push(`%${escapedSearch}%`);
+  }
+
+  if (startYear !== undefined && endYear !== undefined) {
+    conditions.push(
+      `m.release_year BETWEEN $${values.length + 1} AND $${values.length + 2} `,
+    );
+    values.push(startYear, endYear);
+  }
+
+  if (startLetter !== undefined && endLetter !== undefined) {
+    conditions.push(
+      `UPPER(LEFT(m.title,1)) BETWEEN $${values.length + 1} AND  $${values.length + 2} `,
+    );
+    values.push(startLetter, endLetter);
   }
 
   const whereClause =
@@ -221,6 +239,10 @@ export async function fetchAllMovies(
   genre: string | undefined,
   minRating: number | undefined,
   search: string | undefined,
+  startYear: number | undefined,
+  endYear: number | undefined,
+  startLetter: string | undefined,
+  endLetter: string | undefined,
 ) {
   const offset = (pageNo - 1) * limit;
   const normalisedOrder = orderBy.toLowerCase();
@@ -250,7 +272,16 @@ export async function fetchAllMovies(
     );
   }
 
-  const whereClause = buildMovieFilters(year, genre, minRating, search);
+  const whereClause = buildMovieFilters(
+    year,
+    genre,
+    minRating,
+    search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
+  );
   const orderByClause =
     sortBy !== "id"
       ? `m.${sortBy} ${normalisedOrder} NULLS LAST, m.id ASC`
@@ -301,8 +332,21 @@ export async function fetchTotalMovies(
   genre: string | undefined,
   minRating: number | undefined,
   search: string | undefined,
+  startYear: number | undefined,
+  endYear: number | undefined,
+  startLetter: string | undefined,
+  endLetter: string | undefined,
 ): Promise<number> {
-  const whereClause = buildMovieFilters(year, genre, minRating, search);
+  const whereClause = buildMovieFilters(
+    year,
+    genre,
+    minRating,
+    search,
+    startYear,
+    endYear,
+    startLetter,
+    endLetter,
+  );
   const result = await pool.query(
     `
     SELECT COUNT(*) 
