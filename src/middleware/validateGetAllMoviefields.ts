@@ -51,13 +51,57 @@ export function validateGetAllMovie(
       ? req.query.endLetter.trim().toUpperCase()
       : undefined;
 
+  //Both letters must be provided together.
+  if (
+    (req.query.startLetter === undefined) !==
+    (req.query.endLetter === undefined)
+  ) {
+    return next(
+      new AppError(
+       "Both startLetter and endLetter must be single letters from A to Z",
+        400,
+      ),
+    );
+  }
+
+  //Each must contain exactly one letter from A to Z.
+  if (
+    (startLetter !== undefined && !/^[A-Z]$/.test(startLetter)) ||
+    (endLetter !== undefined && !/^[A-Z]$/.test(endLetter))
+  ) {
+    return next(
+      new AppError(
+        "Both startLetter and endLetter must be single letters from A to Z",
+        400,
+      ),
+    );
+  }
+  //startLetter must not come after endLetter.
+  if (
+    startLetter !== undefined &&
+    endLetter !== undefined &&
+    startLetter > endLetter
+  ) {
+    return next(new AppError("Start letter cannot come after end letter", 400));
+  }
+
+  //Reject non-string query parameter types.
+  if (
+    (req.query.startLetter !== undefined &&
+      typeof req.query.startLetter !== "string") ||
+    (req.query.endLetter !== undefined &&
+      typeof req.query.endLetter !== "string")
+  ) {
+    return next(new AppError("Letter parameters must be valid strings", 400));
+  }
+
   if (
     (startYearQuery !== undefined && typeof startYearQuery !== "string") ||
     (endYearQuery !== undefined && typeof endYearQuery !== "string")
   ) {
     return next(new AppError("Year parameters must be valid strings", 400));
   }
-  
+
   if ((startYear === undefined) !== (endYear === undefined)) {
     return next(
       new AppError(
@@ -143,8 +187,6 @@ export function validateGetAllMovie(
   if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
     return next(new AppError("Genre must be a valid string", 400));
   }
-
-
 
   if (req.query.title !== undefined && typeof req.query.title !== "string") {
     return next(new AppError("Title must be a valid string", 400));
