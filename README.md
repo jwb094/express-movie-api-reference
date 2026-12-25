@@ -479,5 +479,6 @@ Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DAT
 
 ## Ideas for extending the project
 
-- Add automated tests for success, validation, and not-found cases.
-- Enable the commented-out health-check endpoint in [`src/server.ts`](./src/server.ts) (optionally reporting database status), and close the pool gracefully on shutdown.
+- Add automated tests for the route validation middleware, service-to-model flow, and success/not-found responses.
+- Add a health-check endpoint in [`src/app.ts`](./src/app.ts), optionally reporting database status.
+- Implement graceful shutdown in [`src/server.ts`](./src/server.ts) to stop accepting requests and close the PostgreSQL pool.
