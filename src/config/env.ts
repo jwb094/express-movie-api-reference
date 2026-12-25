@@ -1,6 +1,4 @@
 
-import "dotenv/config";
-
 // Parse the configured port or use the default.
 const port = Number(process.env.PORT ?? 3000);
 
