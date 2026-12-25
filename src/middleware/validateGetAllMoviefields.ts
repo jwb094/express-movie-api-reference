@@ -29,11 +29,49 @@ export function validateGetAllMovie(
   const genre =
     typeof req.query.genre === "string" ? req.query.genre.trim() : undefined;
   const minRating =
-    req.query.minRating !== undefined
-      ? Number(req.query.minRating)
-      : undefined;
+    req.query.minRating !== undefined ? Number(req.query.minRating) : undefined;
   const search =
     typeof req.query.title === "string" ? req.query.title.trim() : undefined;
+
+  const startYearQuery = req.query.startYear;
+  const endYearQuery = req.query.endYear;
+
+  const startYear =
+    typeof startYearQuery === "string" ? Number(startYearQuery) : undefined;
+
+  const endYear =
+    typeof endYearQuery === "string" ? Number(endYearQuery) : undefined;
+
+  const startLetter =
+    typeof req.query.startLetter === "string"
+      ? req.query.startLetter.trim().toUpperCase()
+      : undefined;
+  const endLetter =
+    typeof req.query.endLetter === "string"
+      ? req.query.endLetter.trim().toUpperCase()
+      : undefined;
+
+  if (
+    (startYearQuery !== undefined && typeof startYearQuery !== "string") ||
+    (endYearQuery !== undefined && typeof endYearQuery !== "string")
+  ) {
+    return next(new AppError("Year parameters must be valid strings", 400));
+  }
+  
+  if ((startYear === undefined) !== (endYear === undefined)) {
+    return next(
+      new AppError(
+        "Please provide a valid positive integer for start and End Year fields",
+        400,
+      ),
+    );
+  }
+
+  if (startYear !== undefined && endYear !== undefined && startYear > endYear) {
+    return next(
+      new AppError("Start year must be less than or equal to end year", 400),
+    );
+  }
 
   if (
     sortByQuery !== undefined &&
@@ -77,6 +115,27 @@ export function validateGetAllMovie(
     );
   }
 
+  if (
+    startYear !== undefined &&
+    (!Number.isInteger(startYear) || startYear < 1888 || startYear > 2100)
+  ) {
+    return next(
+      new AppError(
+        "Please provide a valid positive integer for startYear",
+        400,
+      ),
+    );
+  }
+
+  if (
+    endYear !== undefined &&
+    (!Number.isInteger(endYear) || endYear < 1888 || endYear > 2100)
+  ) {
+    return next(
+      new AppError("Please provide a valid positive integer for endYear", 400),
+    );
+  }
+
   if (req.query.genre !== undefined && (!genre || !genre.length)) {
     return next(new AppError("Please provide a valid genre", 400));
   }
@@ -84,6 +143,8 @@ export function validateGetAllMovie(
   if (req.query.genre !== undefined && typeof req.query.genre !== "string") {
     return next(new AppError("Genre must be a valid string", 400));
   }
+
+
 
   if (req.query.title !== undefined && typeof req.query.title !== "string") {
     return next(new AppError("Title must be a valid string", 400));
