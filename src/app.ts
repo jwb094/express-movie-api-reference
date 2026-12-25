@@ -9,12 +9,12 @@ const app = express();
 app.use(express.json());
 app.use(requestLogger);
 
-// Health check.
-// app.get("/", (req, res) => {
-//   res.status(200).json({
-//     message: "Movie API is running!",
-//   });
-// });
+//Health check.
+app.get("/api-health-check", (_req, res) => {
+  res.status(200).json({
+    message: "Movie API is running!",
+  });
+});
 
 // Temporary route for testing error handling.
 // app.get("/api/test-error", (_req, _res) => {
