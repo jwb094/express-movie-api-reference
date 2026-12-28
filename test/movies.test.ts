@@ -207,6 +207,28 @@ describe("POST /api/movies", () => {
   });
 });
 
+describe("POST /api/movies", () => {
+  it("get an movie by ID", async () => {
+    const movieId = 75;
+    const response = await request(app).get(`/api/movies/${movieId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(Array.isArray(response.body.data));
+    expect(response.body.data.title).toEqual("The Silent Horizon");
+  });
+});
+
+describe("DELETE /api/movies", () => {
+  it("Delete an movie record by ID", async () => {
+    const movieId = 137;
+    const response = await request(app).delete(`/api/movies/${movieId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.message).toEqual("Movie deleted successfully");
+  });
+});
 // describe("GET movies by year", () => {
 //   it("should return 200 and an array of movies from 2010", async () => {
 //     const response = await request(app).get("api/movies/year/2010");
