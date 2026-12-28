@@ -81,3 +81,136 @@ describe("GET /api/movies", () => {
     }
   });
 });
+
+describe("POST /api/movies", () => {
+  it("Insert a collection of into DB", async () => {
+    const movies = [
+      {
+        title: "The Silent Horizon",
+        genre: "Action",
+        release_year: 2020,
+        rating: 7.8,
+        duration_minutes: 128,
+        language: "English",
+        country: "United Kingdom",
+      },
+      {
+        title: "Midnight Signal",
+        genre: "Action",
+        release_year: 2019,
+        rating: 7.2,
+        duration_minutes: 114,
+        language: "English",
+        country: "United States",
+      },
+      {
+        title: "Glass Harbor",
+        genre: "Action",
+        release_year: 2021,
+        rating: 8.1,
+        duration_minutes: 136,
+        language: "English",
+        country: "United Kingdom",
+      },
+      {
+        title: "Northern Lights Run",
+        genre: "Action",
+        release_year: 2018,
+        rating: 7.5,
+        duration_minutes: 121,
+        language: "English",
+        country: "Canada",
+      },
+      {
+        title: "The Last Crossing",
+        genre: "Action",
+        release_year: 2022,
+        rating: 8.3,
+        duration_minutes: 143,
+        language: "English",
+        country: "United States",
+      },
+      {
+        title: "City of Echoes",
+        genre: "Action",
+        release_year: 2022,
+        year: 2017,
+        rating: 7.0,
+        duration_minutes: 109,
+        language: "English",
+        country: "United Kingdom",
+      },
+      {
+        title: "A Faraway Storm",
+        genre: "Action",
+        release_year: 2023,
+        rating: 8.0,
+        duration_minutes: 132,
+        language: "English",
+        country: "Australia",
+      },
+      {
+        title: "Signal to Shore",
+        genre: "Action",
+        release_year: 2016,
+        rating: 7.4,
+        duration_minutes: 117,
+        language: "English",
+        country: "United States",
+      },
+      {
+        title: "The Open Road",
+        genre: "Action",
+        release_year: 2024,
+        rating: 7.9,
+        duration_minutes: 125,
+        language: "English",
+        country: "United Kingdom",
+      },
+      {
+        title: "After the Blue Hour",
+        genre: "Action",
+        release_year: 2015,
+        rating: 7.1,
+        duration_minutes: 111,
+        language: "English",
+        country: "Canada",
+      },
+    ];
+
+    for (const element of movies) {
+      const insertedMovie = await pool.query(
+        `INSERT INTO movies (
+        title,
+        release_year,
+        rating,
+        duration_minutes,
+        language,
+        country,
+        director_id
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id,title;`,
+        [
+          element.title,
+          element.release_year,
+          element.rating,
+          element.duration_minutes,
+          element.language,
+          element.country,
+          null,
+        ],
+      );
+
+      expect(insertedMovie.rows[0].title).toBe(element.title);
+    }
+  });
+});
+
+// describe("GET movies by year", () => {
+//   it("should return 200 and an array of movies from 2010", async () => {
+//     const response = await request(app).get("api/movies/year/2010");
+//     expect(response.status).toBe(200);
+//     expect(Array.isArray(response.body.data)).toEqual([]);
+//   });
+// });
