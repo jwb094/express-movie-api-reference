@@ -7,7 +7,7 @@ import { fetchMovieById } from "../src/models/movieModel.js";
 
 describe("DB Connection", () => {
   // Check that the configured database connection points to the expected test database.
-  it("should return DB Name", async () => {
+  it("connects to the expected movie_api_test_db database", async () => {
     const result = await pool.query("SELECT current_database()");
     // Verify the database name returned by PostgreSQL.
     expect(result.rows[0].current_database).toBe("movie_api_test_db");
@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 describe("Direct movie database operations", () => {
-  it("inserts a movie that can be retrieved through the API", async () => {
+  it("inserts Madame Web and makes it available in the movie API collection", async () => {
     let insertedMovieId: number | undefined;
     let createdByTest = false;
     const movieToInsert = {
@@ -76,7 +76,7 @@ describe("Direct movie database operations", () => {
     }
   });
 
-  it("inserts each movie in the sample collection", async () => {
+  it("inserts every missing record from the sample movie collection", async () => {
     const insertedMovieIds: number[] = [];
 
     try {

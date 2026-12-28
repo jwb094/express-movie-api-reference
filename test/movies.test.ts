@@ -3,7 +3,7 @@ import request from "supertest";
 import app from "../src/app.js";
 
 describe("GET /api/movies", () => {
-  it("should return an empty movie collection", async () => {
+  it("returns a populated movie collection with pagination metadata", async () => {
     const response = await request(app).get("/api/movies");
 
     // Confirm the endpoint responds successfully.
@@ -17,10 +17,34 @@ describe("GET /api/movies", () => {
     // Confirm there are no pages when the collection is empty.
     expect(response.body.totalPages).toBeGreaterThan(0);
   });
+
+  it("rejects a page number of zero with a 400 validation response", async () => {
+    const response = await request(app).get("/api/movies?page=0");
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toEqual(
+      "Please provide a valid positive integer for page",
+    );
+  });
+
+  it.each([
+    ["?page=abc","Please provide a valid positive integer for page" ],
+    ["?limit=101","Please provide a valid limit between 1 and 100" ],
+    ["?sortBy=invalid", "Invalid sort field. Allowed fields: title, release_year, rating, id, duration_minutes, language, country"],
+   ["?minRating=11", "Please provide a rating between 0 and 10"],
+  ])(
+    "rejects an invalid movie-list query: %s",
+    async (query, expectedMessage) => {
+      const response = await request(app).get(`/api/movies${query}`);
+      expect(response.status).toBe(400);
+      expect(response.body.message).toEqual(expectedMessage);
+      // Your assertions
+    },
+  );
 });
 
-describe("GET /api/movies", () => {
-  it("get an movie by ID", async () => {
+describe("GET /api/movies/:id", () => {
+  it("returns The Empire Strikes Back for movie ID 615", async () => {
     const movieId = 615;
     const response = await request(app).get(`/api/movies/${movieId}`);
 
@@ -31,7 +55,7 @@ describe("GET /api/movies", () => {
   });
 });
 describe("PUT /api/movies", () => {
-  it("UPDATE an movie record values by ID", async () => {
+  it("replaces movie ID 751 with the provided complete movie record", async () => {
     const movieId = 751;
     
     const response = await request(app).put(`/api/movies/${movieId}`)  
@@ -55,7 +79,7 @@ describe("PUT /api/movies", () => {
 });
 
 describe("PATCH /api/movies", () => {
-  it("Partial update an movie record partial by ID", async () => {
+  it("partially updates the year and rating for movie ID 620", async () => {
     const movieId = 620;
     const response = await request(app).patch(`/api/movies/${movieId}`).send({
       year: 2001,
@@ -70,19 +94,28 @@ describe("PATCH /api/movies", () => {
 });
 
 
-// describe("DELETE /api/movies", () => {
-//   it("Delete an movie record by ID", async () => {
-//     const movieId = 459;
-//     const response = await request(app).delete(`/api/movies/${movieId}`);
-//     expect(response.status).toBe(200);
-//     expect(response.body.success).toBe(true);
-//     expect(response.body.message).toEqual("Movie deleted successfully");
-//   });
-// });
+describe("DELETE /api/movies", () => {
+  it("deletes an existing movie and confirms the successful removal", async () => {
+    const collectionResponse = await request(app).get("/api/movies");
+    expect(collectionResponse.status).toBe(200);
+    expect(collectionResponse.body.data.length).toBeGreaterThan(0);
+
+    const movieId = collectionResponse.body.data[0].id;
+    const response = await request(app).delete(`/api/movies/${movieId}`);
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.message).toEqual("Movie deleted successfully");
+  });
+});
 
 describe("GET movies by year", () => {
-  it("should return 200 and an array of movies from 2010", async () => {
-    const response = await request(app).get("/api/movies/year/1972");
+  it("returns 200 and an array of movies for a year that has existing records", async () => {
+    const collectionResponse = await request(app).get("/api/movies");
+    expect(collectionResponse.status).toBe(200);
+    expect(collectionResponse.body.data.length).toBeGreaterThan(0);
+
+    const releaseYear = collectionResponse.body.data[0].release_year;
+    const response = await request(app).get(`/api/movies/year/${releaseYear}`);
     expect(response.status).toBe(200);
     expect(Array.isArray(response.body.data)).toBe(true);
   });
