@@ -14,6 +14,7 @@ A small Express and TypeScript REST API for learning how an API is organized. It
 - Combining collection filters, sorting, and pagination in one query.
 - The difference between `PUT` and `PATCH` updates.
 - Centralized handling of unexpected server errors.
+- Testing middleware, routes, database behavior, and centralized errors with Vitest and Supertest.
 
 ## Project structure
 
@@ -48,7 +49,16 @@ movie-api/
 │   │   └── movieServices.ts     # Service functions called by controllers
 │   ├── utils/
 │   │   └── AppError.ts
+├── test/
+│   ├── app.test.ts              # Health-check and app-level requests
+│   ├── database.test.ts         # PostgreSQL connection and database operations
+│   ├── errorHandler.test.ts     # Centralized error-handler unit tests
+│   ├── example.test.ts          # Basic Vitest example
+│   ├── middleware.test.ts       # Direct middleware validation tests
+│   └── movies.test.ts           # Supertest route and HTTP response tests
+├── vitest.config.ts             # Vitest discovery, Node environment, and test env loading
 ├── .env.example                 # template for required environment variables
+├── .env.test                    # test-only environment configuration
 └── package.json
 ```
 
@@ -477,8 +487,82 @@ Collection pagination requires positive integer `page` and `limit` values. Sorti
 
 Configuration errors are not HTTP responses: invalid `PORT`, `NODE_ENV`, or `DATABASE_URL` values, and a failed startup database connection, all terminate the process with exit code `1` before the server listens (see [PostgreSQL setup](#troubleshooting)).
 
+## Testing
+
+The project uses [Vitest](https://vitest.dev/) as the test runner and assertion library. HTTP integration tests use [Supertest](https://github.com/ladjs/supertest) to send requests to the Express app from Vitest without manually starting `src/server.ts`.
+
+`vitest.config.ts` discovers `test/**/*.test.ts` files and uses Vitest's Node environment. It loads `.env.test` with `dotenv`, so tests can use a separate test database instead of the development database.
+
+Create or verify `.env.test` before running database or route tests:
+
+```dotenv
+NODE_ENV=test
+DATABASE_URL=postgresql://postgres:YOURPASSWORD@localhost:5432/movie_api_test_db
+```
+
+Create the test database and apply the project schemas before running database-dependent tests:
+
+```bash
+createdb movie_api_test_db
+psql "postgresql://postgres:YOURPASSWORD@localhost:5432/movie_api_test_db" \
+  -f movie_api_test_schema.sql
+psql "postgresql://postgres:YOURPASSWORD@localhost:5432/movie_api_test_db" \
+  -f schema/testDB_test_data_seed.sql
+```
+
+Run the test suite in watch mode:
+
+```bash
+npm test
+```
+
+Run the suite once, including the database and HTTP integration tests:
+
+```bash
+npm test -- --run
+```
+
+Run one test file while developing:
+
+```bash
+npx vitest --run test/middleware.test.ts
+npx vitest --run test/movies.test.ts
+npx vitest --run test/errorHandler.test.ts
+```
+
+The current test files cover these areas:
+
+| Test file | Framework and approach | Coverage |
+| --- | --- | --- |
+| `test/app.test.ts` | Vitest + Supertest | Health-check response through the exported Express app. |
+| `test/movies.test.ts` | Vitest + Supertest | Movie collection, validation, reads, updates, deletion, and year searches over HTTP. |
+| `test/middleware.test.ts` | Vitest mocks | Middleware behavior when called directly, including forwarding `next()` and rejecting invalid values. |
+| `test/errorHandler.test.ts` | Vitest mocks | Development and production responses from the centralized error handler. |
+| `test/database.test.ts` | Vitest + Supertest + `pg` Pool | Test database identity and direct PostgreSQL insert/retrieval behavior. |
+| `test/example.test.ts` | Vitest | Minimal assertion example. |
+
+Vitest is used with:
+
+- `describe()` to group related tests.
+- `it()` for individual test cases.
+- `it.each()` for reusable request/response test variations.
+- `expect()` for HTTP status, JSON body, and mock assertions.
+- `vi.fn()`, `vi.spyOn()`, and `vi.stubEnv()` for middleware mocks and environment configuration.
+
+Supertest wraps the Express app exported by `src/app.ts` and supports requests such as:
+
+```ts
+const response = await request(app).get("/api/movies");
+const updateResponse = await request(app)
+  .patch("/api/movies/620")
+  .send({ rating: 2.2 });
+```
+
+Database and route tests should use a dedicated PostgreSQL test database because route tests may insert, update, or delete records. `.env.test` is ignored by git and should point to `movie_api_test_db`, not the development database.
+
 ## Ideas for extending the project
 
-- Add automated tests for the route validation middleware, service-to-model flow, and success/not-found responses.
-- Add a health-check endpoint in [`src/app.ts`](./src/app.ts), optionally reporting database status.
+- Add isolated setup and teardown for every database-dependent route test.
+- Add success and not-found response coverage for each CRUD operation.
+- Add tests for the service-to-model flow and PostgreSQL transaction failures.
 - Implement graceful shutdown in [`src/server.ts`](./src/server.ts) to stop accepting requests and close the PostgreSQL pool.
