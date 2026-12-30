@@ -2,17 +2,11 @@ import "dotenv/config";
 import { NODE_ENV, PORT } from "./config/env.js";
 import { connectDatabase, pool } from "./config/database.js";
 import app from "./app.js";
+import type { Server } from "node:http";
 
 console.log(`Current environment: ${NODE_ENV}`);
 
-// Start the application after connecting to PostgreSQL.
-async function startServer(): Promise<void> {
-  await connectDatabase();
-
-  const server = app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
-
+function registerShutdownHandlers(server: Server): void {
   let shutdownPromise: Promise<void> | undefined;
 
   const shutdown = (signal: NodeJS.Signals): void => {
@@ -44,6 +38,17 @@ async function startServer(): Promise<void> {
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+}
+
+// Start the application after connecting to PostgreSQL.
+async function startServer(): Promise<void> {
+  await connectDatabase();
+
+  const server = app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+
+  registerShutdownHandlers(server);
 }
 
 startServer();
