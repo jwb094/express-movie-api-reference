@@ -105,6 +105,28 @@ describe("PostgreSQL transaction failures", () => {
     });
   });
 
+  it("rolls back an earlier patch update when a later transaction step fails", async () => {
+    const movie = await createTestMovie();
+
+    await expect(
+      patchMovieInDatabase(
+        Number(movie.id),
+        `Updated transaction test ${randomUUID()}`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        `Missing genre ${randomUUID()}`,
+      ),
+    ).rejects.toThrow("Invalid genre. Genre not found.");
+
+    await expect(fetchMovieById(Number(movie.id))).resolves.toMatchObject({
+      title: movie.title,
+      genres: ["Drama"],
+    });
+  });
+
   it("rejects deletion of a movie that is not in the test database", async () => {
     await expect(deleteMovieInDatabase(-1)).rejects.toThrow(
       "Invalid movie. Movie not found.",
