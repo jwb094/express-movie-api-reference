@@ -14,6 +14,7 @@ A small Express and TypeScript REST API for learning how an API is organized. It
 - Combining collection filters, sorting, and pagination in one query.
 - The difference between `PUT` and `PATCH` updates.
 - Centralized handling of unexpected server errors.
+- Handling `SIGINT` and `SIGTERM` by stopping new requests, draining in-flight requests, and closing the PostgreSQL pool.
 - Testing middleware, routes, database behavior, and centralized errors with Vitest and Supertest.
 
 ## Project structure
@@ -22,7 +23,7 @@ A small Express and TypeScript REST API for learning how an API is organized. It
 movie-api/
 ├── src/
 │   ├── app.ts                   # Express app, middleware, routes, and error handling
-│   ├── server.ts                # loads environment, connects to DB, starts listening
+│   ├── server.ts                # loads environment, connects, listens, and handles graceful shutdown
 │   ├── config/
 │   │   ├── database.ts          # pg Pool + connectDatabase() startup check
 │   │   └── env.ts               # validates PORT / NODE_ENV / DATABASE_URL
@@ -52,10 +53,12 @@ movie-api/
 ├── test/
 │   ├── app.test.ts              # Health-check and app-level requests
 │   ├── database.test.ts         # PostgreSQL connection and database operations
+│   ├── dbTransaction.test.ts    # PostgreSQL transaction rollback tests
 │   ├── errorHandler.test.ts     # Centralized error-handler unit tests
 │   ├── example.test.ts          # Basic Vitest example
 │   ├── middleware.test.ts       # Direct middleware validation tests
-│   └── movies.test.ts           # Supertest route and HTTP response tests
+│   ├── movies.test.ts           # Supertest route and HTTP response tests
+│   └── serviceToModel.test.ts   # PostgreSQL-backed service create, read, and patch tests
 ├── vitest.config.ts             # Vitest discovery, Node environment, and test env loading
 ├── .env.example                 # template for required environment variables
 ├── .env.test                    # test-only environment configuration
@@ -527,6 +530,8 @@ Run one test file while developing:
 ```bash
 npx vitest --run test/middleware.test.ts
 npx vitest --run test/movies.test.ts
+npx vitest --run test/dbTransaction.test.ts
+npx vitest --run test/serviceToModel.test.ts
 npx vitest --run test/errorHandler.test.ts
 ```
 
@@ -539,6 +544,8 @@ The current test files cover these areas:
 | `test/middleware.test.ts` | Vitest mocks | Middleware behavior when called directly, including forwarding `next()` and rejecting invalid values. |
 | `test/errorHandler.test.ts` | Vitest mocks | Development and production responses from the centralized error handler. |
 | `test/database.test.ts` | Vitest + Supertest + `pg` Pool | Test database identity and direct PostgreSQL insert/retrieval behavior. |
+| `test/dbTransaction.test.ts` | Vitest + PostgreSQL test database | Verifies database constraint failures and transaction rollback, including reverting a patch when a later operation fails. |
+| `test/serviceToModel.test.ts` | Vitest + PostgreSQL test database | Service-to-model integration for creating, fetching by ID/year, and patching movies; removes test-created movies after each test. |
 | `test/example.test.ts` | Vitest | Minimal assertion example. |
 
 Vitest is used with:
@@ -558,11 +565,9 @@ const updateResponse = await request(app)
   .send({ rating: 2.2 });
 ```
 
-Database and route tests should use a dedicated PostgreSQL test database because route tests may insert, update, or delete records. `.env.test` is ignored by git and should point to `movie_api_test_db`, not the development database.
+Database, route, service-to-model, and transaction tests use a dedicated PostgreSQL test database because they may insert, update, or delete records. The service-to-model and transaction tests create real movies and remove them after each test. `.env.test` is ignored by git and should point to `movie_api_test_db`, not the development database.
 
 ## Ideas for extending the project
 
 - Add isolated setup and teardown for every database-dependent route test.
 - Add success and not-found response coverage for each CRUD operation.
-- Add tests for the service-to-model flow and PostgreSQL transaction failures.
-- The server handles `SIGINT` and `SIGTERM` by stopping new requests, waiting for in-flight requests to finish, and closing the PostgreSQL pool.
