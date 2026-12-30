@@ -565,4 +565,4 @@ Database and route tests should use a dedicated PostgreSQL test database because
 - Add isolated setup and teardown for every database-dependent route test.
 - Add success and not-found response coverage for each CRUD operation.
 - Add tests for the service-to-model flow and PostgreSQL transaction failures.
-- Implement graceful shutdown in [`src/server.ts`](./src/server.ts) to stop accepting requests and close the PostgreSQL pool.
+- The server handles `SIGINT` and `SIGTERM` by stopping new requests, waiting for in-flight requests to finish, and closing the PostgreSQL pool.
