@@ -77,6 +77,7 @@ describe("movie services with the test database", () => {
   });
 
   it("persists movie changes through the patch service", async () => {
+    // Creates a real test-database movie that is removed after this test.
     const createdMovie = await createTestMovie();
     const updatedTitle = `Updated service integration ${randomUUID()}`;
 
@@ -91,6 +92,7 @@ describe("movie services with the test database", () => {
       undefined,
     );
 
+    // Check the patch response contains the updated fields and retains the genre.
     expect(updatedMovie).toMatchObject({
       id: createdMovie.id,
       title: updatedTitle,
@@ -98,6 +100,7 @@ describe("movie services with the test database", () => {
       genres: ["Drama"],
     });
 
+    // Fetch it again to verify the updates were persisted in PostgreSQL.
     await expect(fetchMovieById(Number(createdMovie.id))).resolves.toMatchObject({
       title: updatedTitle,
       rating: "8.5",
